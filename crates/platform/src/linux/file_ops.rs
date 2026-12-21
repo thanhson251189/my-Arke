@@ -254,7 +254,10 @@ pub fn undo(
                     name: gone.name.clone(),
                 });
             }
-            for item in items {
+            // FORK(rename-by-list): replay PutBack in reverse execution order so
+            // chained renames/moves free each vacated target before an earlier item
+            // moves back into it.
+            for item in items.iter().rev() {
                 if run.cancelled() || run.put_back(item, bin).is_err() {
                     return run.finish(true);
                 }

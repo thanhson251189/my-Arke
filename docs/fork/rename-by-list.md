@@ -73,6 +73,12 @@ problem lines back out, and execute all valid renames as one undoable `FileOp::R
 - `crates/app/src/tests/keyboard_reach.rs` — `rename by list` surface test.
 - `crates/app/src/tests/context_menu.rs` — `fork_rename_by_list_validates_and_renames_matched_files`
   and `fork_dialogs_own_the_keyboard` (shared with copy-by-list).
+- `crates/platform/src/windows/fileops/undo.rs` — iterates `Undo::PutBack` in reverse order
+  (`items.iter().rev()`) so chained batch renames undo without `ERROR_FILE_EXISTS` (`0x80070050`).
+- `crates/platform/src/linux/file_ops.rs` — same reverse `items.iter().rev()` order for
+  `Undo::PutBack`.
+- `crates/platform/src/windows/fileops/tests.rs` —
+  `fork_undo_put_back_replays_chained_renames_in_reverse_order`.
 
 ## Switch
 
@@ -83,19 +89,21 @@ Off: the menu row is hidden and the app behaves exactly as upstream does.
 
 - `cargo fmt --all` — passed.
 - `cargo lint` — passed (whole workspace, 0 warnings).
-- `cargo nextest run -p arke-app` filtered to the fork tests, `keyboard_reach`, `source_checks`
-  and `the_panes_commands_do_nothing_behind_its_dialogs` — 38/38 passed (includes
-  `fork_dialogs_own_the_keyboard`, `format_issues_keeps_three_columns_when_a_bad_line_had_tabs`,
-  `fork_rename_by_list_validates_and_renames_matched_files`, and both keyboard-reach tests under
-  default and `changed_settings`).
-- `cargo nextest run -p xtask -E "test(i18n)"` — 27/27 passed.
-- `cargo nextest run --workspace --no-fail-fast` — 4,720 tests: 4,711 passed, 5 failed, 4 timed
-  out, 88 skipped; 0 failures in `arke-app`. The failures/timeouts are the same environment
-  tests as before (4 `arke-core` `tar.exe` archive tests, `arke-indexd` `power`, 4 `arke-platform`
-  Recycle Bin `fileops` tests).
+- `cargo nextest run -p arke-platform fork_undo_put_back_replays_chained_renames_in_reverse_order`
+  — 1/1 passed (0.252s), covering both `undo_tracked` (with `Recorder` and `Guard`) and `undo`.
+- `cargo nextest run -p arke-app -E "test(fork) | test(rename_by_list) | test(source_checks)" --no-fail-fast`
+  — 36/36 passed (13.171s).
+- Earlier full checks before the `Undo::PutBack` fix:
+  - `cargo nextest run -p xtask -E "test(i18n)"` — 27/27 passed.
+  - `cargo nextest run --workspace --no-fail-fast` — 4,720 tests: 4,711 passed, 5 failed, 4 timed
+    out, 88 skipped; 0 failures in `arke-app`. The failures/timeouts are unrelated environment tests
+    (4 `arke-core` `tar.exe` archive tests, `arke-indexd` `power`, 4 `arke-platform` Recycle Bin
+    `fileops` tests).
 
 ## How to remove
 
 Delete `crates/app/src/fork/rename_by_list.rs`, `crates/app/src/fork/rename_by_list/`, and
-`docs/fork/rename-by-list.md`; remove every block marked `// FORK(rename-by-list)` listed above,
-its locale keys, and its rows in `MY_CHANGES.md`.
+`docs/fork/rename-by-list.md`; remove every block marked `// FORK(rename-by-list)` listed above
+(including the `items.iter().rev()` lines in `undo.rs` / `linux/file_ops.rs` and the
+`fork_undo_put_back_replays_chained_renames_in_reverse_order` test), its locale keys, and its rows
+in `MY_CHANGES.md`.

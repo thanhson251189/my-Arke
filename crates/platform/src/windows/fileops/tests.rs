@@ -1390,3 +1390,58 @@ fn bulk_delete_timing() {
         }
     }
 }
+
+/// FORK(rename-by-list): undoing a chained `RenameMany` replays `Undo::PutBack` in reverse
+/// execution order so each vacated name is freed before an earlier file moves back into it,
+/// both through `undo_tracked` (with `Recorder` and `Guard`) and through `undo`.
+#[test]
+fn fork_undo_put_back_replays_chained_renames_in_reverse_order() {
+    let sb = Sandbox::new("chain-undo");
+    let a = sb.file(r"dir\a.pdf", "content-a");
+    let b = sb.file(r"dir\b.pdf", "content-b");
+    let c = sb.file(r"dir\c.pdf", "content-c");
+    let dir = sb.0.join("dir");
+
+    let rename_chain = || FileOp::RenameMany {
+        items: vec![
+            (c.clone(), "d.pdf".into()),
+            (b.clone(), "c.pdf".into()),
+            (a.clone(), "b.pdf".into()),
+        ],
+    };
+
+    let (result, undo_step) = tracked(rename_chain());
+    assert_eq!(result.map_err(|e| e.to_string()), Ok(OpOutcome::Done));
+    assert_eq!(sb.names("dir"), ["b.pdf", "c.pdf", "d.pdf"]);
+    assert_eq!(fs::read_to_string(dir.join("b.pdf")).unwrap(), "content-a");
+    assert_eq!(fs::read_to_string(dir.join("c.pdf")).unwrap(), "content-b");
+    assert_eq!(fs::read_to_string(dir.join("d.pdf")).unwrap(), "content-c");
+
+    let Some(undo_step) = undo_step else {
+        panic!("expected Undo::PutBack");
+    };
+    let progress = Arc::new(crate::types::OpProgress::default());
+    assert_eq!(
+        undo_tracked(&undo_step, None, &progress).map_err(|e| e.to_string()),
+        Ok(OpOutcome::Done)
+    );
+    assert_eq!(sb.names("dir"), ["a.pdf", "b.pdf", "c.pdf"]);
+    assert_eq!(fs::read_to_string(&a).unwrap(), "content-a");
+    assert_eq!(fs::read_to_string(&b).unwrap(), "content-b");
+    assert_eq!(fs::read_to_string(&c).unwrap(), "content-c");
+
+    let (result2, undo_step2) = tracked(rename_chain());
+    assert_eq!(result2.map_err(|e| e.to_string()), Ok(OpOutcome::Done));
+    assert_eq!(sb.names("dir"), ["b.pdf", "c.pdf", "d.pdf"]);
+    let Some(undo_step2) = undo_step2 else {
+        panic!("expected Undo::PutBack");
+    };
+    assert_eq!(
+        undo(&undo_step2, None, true).map_err(|e| e.to_string()),
+        Ok(OpOutcome::Done)
+    );
+    assert_eq!(sb.names("dir"), ["a.pdf", "b.pdf", "c.pdf"]);
+    assert_eq!(fs::read_to_string(&a).unwrap(), "content-a");
+    assert_eq!(fs::read_to_string(&b).unwrap(), "content-b");
+    assert_eq!(fs::read_to_string(&c).unwrap(), "content-c");
+}

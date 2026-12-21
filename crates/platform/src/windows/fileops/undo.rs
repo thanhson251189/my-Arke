@@ -114,7 +114,10 @@ fn undo_with(
             let mut refused = Vec::new();
             // Told to the shell after the loop, or if it stops early on an error.
             let mut direct = shell_notify::Pending::default();
-            for item in items {
+            // FORK(rename-by-list): replay PutBack in reverse execution order so
+            // chained renames/moves free each vacated target before an earlier item
+            // moves back into it.
+            for item in items.iter().rev() {
                 if put_back_directly(item, &mut refused, &mut direct) {
                     continue;
                 }

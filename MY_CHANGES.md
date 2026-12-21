@@ -87,3 +87,6 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | rename-by-list | `crates/app/locales/operations.yml` | cuối file: các khóa `fork.rename_list_*` (đủ 15 ngôn ngữ) |
 | rename-by-list | `crates/app/src/tests/keyboard_reach.rs` | thêm `Surface` `"rename by list"` và test `rename_by_list_by_keyboard` |
 | rename-by-list | `crates/app/src/tests/context_menu.rs` | cuối file: test `fork_rename_by_list_validates_and_renames_matched_files` |
+| rename-by-list | `crates/platform/src/windows/fileops/undo.rs` | vòng lặp `Undo::PutBack` duyệt ngược (`items.iter().rev()`) để hoàn tác đổi tên chuỗi (`b → d`, `a → b`) không đụng tên |
+| rename-by-list | `crates/platform/src/linux/file_ops.rs` | vòng lặp `Undo::PutBack` duyệt ngược (`items.iter().rev()`) để hoàn tác đổi tên chuỗi không đụng tên |
+| rename-by-list | `crates/platform/src/windows/fileops/tests.rs` | cuối file: test `fork_undo_put_back_replays_chained_renames_in_reverse_order` |
