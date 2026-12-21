@@ -29,6 +29,8 @@ trong Settings; khi tắt công tắc, app chạy y như bản gốc.
 | copy-names — "Copy name(s)" và "Copy basename(s)" trong menu chuột phải | đã nối | Context menu › Copy name(s) and basename(s) (`fork_copy_names`, mặc định bật) | [docs/fork/copy-names.md](docs/fork/copy-names.md) |
 | copy-by-list — hộp thoại chọn/sao chép tệp theo danh sách tên dán từ clipboard | đã nối | Context menu › Copy by list (`fork_copy_by_list`, mặc định bật) | [docs/fork/copy-by-list.md](docs/fork/copy-by-list.md) |
 | rename-by-list — hộp thoại đổi tên hàng loạt từ danh sách 2 cột dán từ clipboard | đã nối | Context menu › Rename by list (`fork_rename_by_list`, mặc định bật) | [docs/fork/rename-by-list.md](docs/fork/rename-by-list.md) |
+| branding — đổi tên hiển thị thành "My Arke" (tiêu đề cửa sổ, About, metadata exe, tray, installer) | đã nối | About › Advanced › My Arke branding (`fork_branding`, mặc định bật) | [docs/fork/branding.md](docs/fork/branding.md) |
+| updater — tự cập nhật có chữ ký số từ GitHub Releases của `thanhson251189/my-Arke` | đã nối | About › Advanced › My Arke update checks (`fork_updater`, mặc định bật) | [docs/fork/updater.md](docs/fork/updater.md) |
 
 ## Bảng chỗ nối
 
@@ -90,3 +92,32 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | rename-by-list | `crates/platform/src/windows/fileops/undo.rs` | vòng lặp `Undo::PutBack` duyệt ngược (`items.iter().rev()`) để hoàn tác đổi tên chuỗi (`b → d`, `a → b`) không đụng tên |
 | rename-by-list | `crates/platform/src/linux/file_ops.rs` | vòng lặp `Undo::PutBack` duyệt ngược (`items.iter().rev()`) để hoàn tác đổi tên chuỗi không đụng tên |
 | rename-by-list | `crates/platform/src/windows/fileops/tests.rs` | cuối file: test `fork_undo_put_back_replays_chained_renames_in_reverse_order` |
+| branding | `crates/app/src/fork.rs` | khai báo `pub(crate) mod branding;` |
+| branding | `crates/app/src/settings.rs` | field `Settings::fork_branding` (mặc định `true`) trong struct và `impl Default` |
+| branding | `crates/app/src/settings/read.rs` | thêm `fork_branding` vào danh sách `plain` |
+| branding | `crates/app/src/app_windows.rs` | `title` khi mở cửa sổ gọi `fork::branding::app_name(cx)` |
+| branding | `crates/app/src/workspace/pages.rs` | `window_title` gọi `fork::branding::window_title_for` |
+| branding | `crates/app/src/explorer/navigation.rs` | `folder_title` fallback dùng `FORK_APP_NAME` |
+| branding | `crates/app/src/workspace/settings_panel/about.rs` | `about_header` hiển thị `app_name(cx)` với `.id("about-app-name").a11y(gpui::Role::Heading, name)`; thêm hàm `fork_branding` |
+| branding | `crates/app/src/workspace/settings_panel/registry.rs` | dòng `Row` mới `(P::About, G::AboutAdvanced, 5)`, key `fork-branding`, `on_off!(fork_branding)` |
+| branding | `crates/app/locales/settings.yml` | cuối file: `fork.setting_branding`, `fork.setting_branding_desc` (đủ 15 ngôn ngữ) |
+| branding | `crates/app/arke.rc` | thay `FileDescription` và `ProductName` bằng `@APP_NAME@` |
+| branding | `crates/app/build.rs` | đọc `ARKE_APP_NAME` (mặc định `"My Arke"`) và thay `@APP_NAME@` |
+| branding | `crates/platform/src/windows/tray.rs` | tiêu đề message window và tooltip khay hệ thống `"My Arke"` |
+| branding | `crates/platform/src/windows/app_id.rs` | `DISPLAY_NAME = "My Arke"` |
+| branding, updater | `installer/arke.iss` | định nghĩa `AppName` (mặc định `"My Arke"`) và `AppRepo` (mặc định `"thanhson251189/my-Arke"`) cho metadata, URL, shortcut, `[Run]` |
+| branding | `crates/app/src/tests/page_filter.rs` | kỳ vọng tiêu đề cửa sổ dùng `FORK_APP_NAME` |
+| branding | `crates/app/src/tests/place_names.rs` | kỳ vọng tiêu đề cửa sổ `" - My Arke"` |
+| branding | `crates/app/src/tests/tabs.rs` | kỳ vọng `" - My Arke"` và thêm test `fork_branding_toggle_switches_window_title_and_about_header` |
+| updater | `crates/app/src/fork.rs` | khai báo `pub(crate) mod updater;` |
+| updater | `crates/app/src/settings.rs` | field `Settings::fork_updater` (mặc định `true`) trong struct và `impl Default` |
+| updater | `crates/app/src/settings/read.rs` | thêm `fork_updater` vào danh sách `plain` |
+| updater | `crates/app/src/update_sig.rs` | `verify` dùng `fork::updater::verify_keys()` khi là bản fork |
+| updater | `crates/app/src/update.rs` | `Version::channel` coi `my` là `Channel::Stable`; kiểm tra `source_allowed`/`has_source` trong `start_check`, `channel_changed`, `auto_changed`, `auto_check` |
+| updater | `crates/app/src/update_quiet.rs` | `enabled` kiểm tra thêm `source_allowed(cx)` |
+| updater | `crates/app/src/workspace/update_page.rs` | `update_card` kiểm tra thêm `source_allowed(cx)` |
+| updater | `crates/app/src/workspace/settings_panel/about.rs` | thêm hàm `fork_updater` |
+| updater | `crates/app/src/workspace/settings_panel/registry.rs` | dòng `Row` mới `(P::About, G::AboutAdvanced, 6)`, key `fork-updater`, `on_off!(fork_updater)` |
+| updater | `crates/app/locales/settings.yml` | cuối file: `fork.setting_updater`, `fork.setting_updater_desc` (đủ 15 ngôn ngữ) |
+| branding, updater | `tools/xtask/src/main.rs` | `ARKE_RELEASES_REPO` override; kênh `fork`, `validate_fork_version`, `fork_release_notes`, `fork_app_name`, `update_keys_file` (`ARKE_FORK_RELEASE=1`), `fork-keygen`, tham số Inno Setup `/DAppName`/`/DAppRepo`, 2 unit test |
+| updater | `.github/workflows/release.yml` | `tags: ["v*", "!v*-my.*"]` để nhường tag fork cho `fork-release.yml` |

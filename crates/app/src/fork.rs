@@ -6,6 +6,10 @@ pub(crate) mod copy_names;
 pub(crate) mod copy_by_list;
 // FORK(rename-by-list)
 pub(crate) mod rename_by_list;
+// FORK(branding)
+pub(crate) mod branding;
+// FORK(updater)
+pub(crate) mod updater;
 
 // FORK(copy-by-list, rename-by-list)
 impl crate::explorer::Explorer {

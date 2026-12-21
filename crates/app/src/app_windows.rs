@@ -512,7 +512,8 @@ fn open_workspace_window(
             // The title bar is drawn by us (the frame's top bar); the system keeps only the border
             // and snap layouts.
             titlebar: Some(TitlebarOptions {
-                title: Some("Arke".into()),
+                // FORK(branding)
+                title: Some(crate::fork::branding::app_name(cx).into()),
                 appears_transparent: true,
                 ..Default::default()
             }),

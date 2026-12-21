@@ -36,6 +36,10 @@ pub(crate) fn verify(
     asset: &str,
     version: &str,
 ) -> Result<(), SigError> {
+    // FORK(updater)
+    if let Some(keys) = crate::fork::updater::verify_keys() {
+        return verify_with(keys, data, signature, asset, version);
+    }
     verify_with(&KEYS, data, signature, asset, version)
 }
 

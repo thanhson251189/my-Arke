@@ -9,6 +9,7 @@ use rust_i18n::t;
 
 use super::rows::{card, icon_col, set, sub_row_with, switch, text_button};
 use super::{Page, SettingsEvent, SettingsPanel};
+use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
 use crate::text_input::{InputEvent, TextInput};
 use crate::theme;
@@ -20,8 +21,9 @@ const TAGLINE: &str = if cfg!(windows) {
     "settings.about_tagline_linux"
 };
 
-pub(super) fn header(_: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
-    about_header()
+pub(super) fn header(_: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
+    // FORK(branding)
+    about_header(cx)
 }
 
 pub(super) fn settings_file(_: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
@@ -149,8 +151,34 @@ pub(super) fn uninstall(_: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyEle
     }
 }
 
+// FORK(branding): switch for the "My Arke" display name.
+/// Whether window titles and the About header show "My Arke" instead of "Arke".
+pub(super) fn fork_branding(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Info,
+        t!("fork.setting_branding"),
+        Some(t!("fork.setting_branding_desc")),
+        switch("fork-branding", p.s.fork_branding, |st| {
+            st.fork_branding = !st.fork_branding;
+        }),
+    )
+}
+
+// FORK(updater): switch for signed updates from the fork GitHub repository.
+/// Whether fork builds check and download signed updates from the fork GitHub repository.
+pub(super) fn fork_updater(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Update,
+        t!("fork.setting_updater"),
+        Some(t!("fork.setting_updater_desc")),
+        switch("fork-updater", p.s.fork_updater, |st| {
+            st.fork_updater = !st.fork_updater;
+        }),
+    )
+}
+
 /// About header: the app mark, the name and the version. The only place the version is shown.
-fn about_header() -> AnyElement {
+fn about_header(cx: &Context<SettingsPanel>) -> AnyElement {
     div()
         .pt(theme::s_8())
         .pb(theme::s_16())
@@ -168,12 +196,16 @@ fn about_header() -> AnyElement {
                 .flex()
                 .flex_col()
                 .gap(theme::s_2())
-                .child(
+                .child({
+                    // FORK(branding)
+                    let name = crate::fork::branding::app_name(cx);
                     div()
+                        .id("about-app-name")
                         .text_size(theme::fs_20())
                         .font_weight(theme::FW_STRONG)
-                        .child("Arke"),
-                )
+                        .a11y(gpui::Role::Heading, name)
+                        .child(name)
+                })
                 .child(
                     div()
                         .text_size(theme::fs_13())

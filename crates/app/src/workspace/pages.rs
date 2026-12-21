@@ -596,12 +596,14 @@ impl Workspace {
             })
             .map(|(title, _)| title);
         if let Some(page) = page {
-            return format!("{page} - Arke");
+            // FORK(branding)
+            return crate::fork::branding::window_title_for(Some(&page), cx);
         }
         let explorer = view.read(cx);
         match explorer.display_path() {
-            Some(_) => format!("{} - Arke", explorer.tab_title()),
-            None => "Arke".into(),
+            // FORK(branding)
+            Some(_) => crate::fork::branding::window_title_for(Some(&explorer.tab_title()), cx),
+            None => crate::fork::branding::window_title_for(None, cx),
         }
     }
 

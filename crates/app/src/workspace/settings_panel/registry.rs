@@ -1455,6 +1455,24 @@ pub(super) static ROWS: &[Row] = &[
         "report.title",
         about::report,
     ),
+    // FORK(branding): switch for "My Arke" display name.
+    Row::new(
+        (P::About, G::AboutAdvanced, 5),
+        "fork-branding",
+        "fork.setting_branding",
+        about::fork_branding,
+    )
+    .words(&["brand", "name", "title", "my arke"])
+    .holds(on_off!(fork_branding)),
+    // FORK(updater): switch for signed updates from the fork repository.
+    Row::new(
+        (P::About, G::AboutAdvanced, 6),
+        "fork-updater",
+        "fork.setting_updater",
+        about::fork_updater,
+    )
+    .words(&["update", "fork", "release", "github"])
+    .holds(on_off!(fork_updater)),
     Row::new(
         (P::About, G::AboutAdvanced, 10),
         "update-route",

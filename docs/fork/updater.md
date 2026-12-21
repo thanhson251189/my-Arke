@@ -1,0 +1,78 @@
+# updater
+
+### Kiểm tra và tự cập nhật có chữ ký số từ `thanhson251189/my-Arke` — đã nối
+
+- Mục đích: tận dụng toàn bộ hệ thống tự cập nhật sẵn có của Arke (`update.rs`, `update_quiet.rs`,
+  `update_sig.rs`, `update_page.rs`) để bản **My Arke** kiểm tra, tải nền, kiểm tra SHA-256 + chữ
+  ký minisign, tự thay thế `arke.exe` (hoặc chạy installer) và khởi động lại từ GitHub Releases của
+  chính fork `thanhson251189/my-Arke` thay vì repo gốc.
+
+- Cách chạy:
+  - Release workflow `.github/workflows/fork-release.yml` chạy khi đẩy tag `v*-my.*` (ví dụ
+    `v0.14.1-my.3`): chạy test + `sign-check` + `i18n check` → build `x64` và `arm64` kèm bộ cài
+    Inno Setup → ký toàn bộ file bằng `MINISIGN_SECRET_KEY` (lưu trong GitHub Secrets) và đăng lên
+    GitHub Releases với `ARKE_RELEASES_REPO=thanhson251189/my-Arke`.
+  - Runtime: `fork::updater` nhận diện bản build của fork qua `build_info::RELEASES_REPO == FORK_REPO`.
+    Khi đúng bản fork:
+    - `update_sig::verify` dùng khóa công khai `FORK_PUBLIC_KEY` thay vì khóa gốc của Arke.
+    - `Version::channel` coi tiền tố pre-release `my` (`0.14.1-my.3`) là `Channel::Stable` để người
+      dùng kênh Stable nhận cập nhật fork tự động.
+    - Công tắc `Settings::fork_updater` (mặc định `true`) trong Settings › About › Advanced cho
+      phép tắt kiểm tra/tải cập nhật từ fork; khi tắt, giao diện và luồng cập nhật nền coi như không
+      có nguồn cập nhật.
+  - Workflow gốc `.github/workflows/release.yml` thêm `"!v*-my.*"` để không chạy trùng với tag fork.
+
+- File mới:
+  - `crates/app/src/fork/updater.rs` — hằng số `FORK_REPO`, `FORK_PUBLIC_KEY`, `FORK_PRE_TAG`, các
+    hàm kiểm tra `is_fork_build`, `enabled`, `source_allowed`, `has_source`, `verify_keys`,
+    `is_fork_prerelease` và 4 unit test.
+  - `.github/workflows/fork-release.yml` — pipeline build, ký số và phát hành cho tag `v*-my.*`.
+  - `docs/fork/updater.md` — file này.
+
+- Chỗ nối trong code gốc (trùng với "Bảng chỗ nối" trong `MY_CHANGES.md`, đánh dấu
+  `FORK(updater)`):
+  - `crates/app/src/fork.rs` — `pub(crate) mod updater;`.
+  - `crates/app/src/settings.rs` — field `Settings::fork_updater` (mặc định `true`) trong struct và
+    `impl Default`.
+  - `crates/app/src/settings/read.rs` — thêm `fork_updater` vào `plain`.
+  - `crates/app/src/update_sig.rs` — `verify` chuyển sang `verify_keys()` khi là bản fork.
+  - `crates/app/src/update.rs` — `Version::channel` map `my` → `Channel::Stable`; kiểm tra
+    `source_allowed` / `has_source` trong `start_check`, `channel_changed`, `auto_changed`,
+    `auto_check`.
+  - `crates/app/src/update_quiet.rs` — `enabled` kiểm tra thêm `source_allowed(cx)`.
+  - `crates/app/src/workspace/update_page.rs` — `update_card` kiểm tra thêm `source_allowed(cx)`.
+  - `crates/app/src/workspace/settings_panel/about.rs` — hàm `fork_updater` vẽ thẻ công tắc.
+  - `crates/app/src/workspace/settings_panel/registry.rs` — dòng `Row` `fork-updater` tại
+    `(P::About, G::AboutAdvanced, 6)`.
+  - `crates/app/locales/settings.yml` — cuối file: `fork.setting_updater`,
+    `fork.setting_updater_desc` (đủ 15 ngôn ngữ).
+  - `tools/xtask/src/main.rs` — đọc `ARKE_RELEASES_REPO` trước `release.toml`; thêm kênh `fork`,
+    `validate_fork_version`, `fork_release_notes`, `fork_app_name`, `update_keys_file` (đọc
+    `crates/app/src/fork/updater.rs` khi `ARKE_FORK_RELEASE=1`), lệnh `fork-keygen`, truyền
+    `/DAppName` và `/DAppRepo` vào Inno Setup, thêm 2 unit test.
+  - `installer/arke.iss` — mặc định `AppRepo = "thanhson251189/my-Arke"`.
+  - `.github/workflows/release.yml` — `tags: ["v*", "!v*-my.*"]`.
+
+- Đã kiểm tra:
+  - Tạo cặp khóa minisign qua `cargo xtask fork-keygen`, tải khóa bí mật lên GitHub Secret
+    `MINISIGN_SECRET_KEY` của `thanhson251189/my-Arke`, xóa ngay file tạm chứa khóa bí mật.
+  - `cargo fmt --all` — sạch.
+  - `cargo xtask i18n check` — sạch (đủ 15 ngôn ngữ).
+  - `cargo lint` — sạch toàn workspace.
+  - `cargo nextest run -p arke-app -p arke-platform -p xtask --no-fail-fast` — toàn bộ `arke-app`
+    (2894/2894) và `xtask` (56/56) qua, gồm `fork::updater::tests` và `validates_fork_versions`.
+
+- Cách gỡ bỏ:
+  - Xóa `crates/app/src/fork/updater.rs`, `.github/workflows/fork-release.yml` và dòng
+    `pub(crate) mod updater;` trong `fork.rs`.
+  - Hoàn tác các chỗ đánh dấu `FORK(updater)` trong bảng chỗ nối của `MY_CHANGES.md`.
+  - Xóa 2 khóa `fork.setting_updater*` ở cuối `crates/app/locales/settings.yml`.
+
+- Lưu ý:
+  - Khóa bí mật `MINISIGN_SECRET_KEY` không bao giờ lưu trong repo; chỉ khóa công khai
+    `RWTz9bJOMACj7lkl8nFu8nPphoFWAxhXRDvrfiesBPm9bF9l9nQnCnlj` nằm trong `fork/updater.rs`.
+  - Các bản release cũ theo tag `my-v0.14.1-1` / `my-v0.14.1-2` không đúng định dạng SemVer
+    `vX.Y.Z-my.N` và không có `.minisig`, nên updater tự động bỏ qua chúng một cách an toàn.
+  - `ARKE_RELEASES_REPO` vẫn để trống mặc định khi chạy `cargo build` / `cargo test` cục bộ để các
+    test upstream (như `update.no_source`) giữ nguyên hành vi.
+  - Không thêm dependency, không sửa `CHANGELOG.md`, không sửa `release.toml`.

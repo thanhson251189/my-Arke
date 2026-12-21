@@ -357,7 +357,10 @@ fn main() {
     let icon = manifest.join("assets/brand/arke.ico");
     let template = std::fs::read_to_string(manifest.join("arke.rc"))
         .unwrap_or_else(|err| panic!("cannot read arke.rc: {err}"));
+    // FORK(branding)
+    let app_name = env_or("ARKE_APP_NAME", || "My Arke".into());
     let rc = template
+        .replace("@APP_NAME@", &app_name)
         .replace("@ICON@", &icon.display().to_string().replace('\\', "/"))
         .replace("@FILEVERSION@", &file_version)
         .replace("@VERSION@", &version);

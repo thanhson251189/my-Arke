@@ -207,6 +207,8 @@ fn enabled(cx: &mut App) -> bool {
         .read(cx)
         .settings
         .update_auto
+        // FORK(updater)
+        && crate::fork::updater::source_allowed(cx)
         && host(cx).can_update()
 }
 

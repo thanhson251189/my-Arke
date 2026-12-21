@@ -126,7 +126,11 @@ settings! {
         // FORK(copy-by-list)
         fork_copy_by_list
         // FORK(rename-by-list)
-        fork_rename_by_list;
+        fork_rename_by_list
+        // FORK(branding)
+        fork_branding
+        // FORK(updater)
+        fork_updater;
     lenient:
         tab_layout tab_strip_place new_tab last_tab density search_default theme dark_shade accent
         tint material copy_path_style start_location sort_by folders default_view nav_scope

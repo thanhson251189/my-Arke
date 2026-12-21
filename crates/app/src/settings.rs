@@ -1316,6 +1316,12 @@ pub(crate) struct Settings {
     // FORK(rename-by-list): "Rename by list…" dialog in the context menu.
     /// Whether the context menu offers "Rename by list…".
     pub(crate) fork_rename_by_list: bool,
+    // FORK(branding): display "My Arke" instead of "Arke" in window titles and the About header.
+    /// Whether window titles and the About header show "My Arke".
+    pub(crate) fork_branding: bool,
+    // FORK(updater): allow checking/downloading signed updates from the fork GitHub repo.
+    /// Whether fork builds check for updates from the fork GitHub repository.
+    pub(crate) fork_updater: bool,
     /// How many rows those items had when last read, by kind of target (`file`, `folder`,
     /// `background`): the main menu keeps that many empty rows for them while they are read, so
     /// it doesn't jump when they arrive.
@@ -1526,6 +1532,10 @@ impl Default for Settings {
             fork_copy_by_list: true,
             // FORK(rename-by-list)
             fork_rename_by_list: true,
+            // FORK(branding)
+            fork_branding: true,
+            // FORK(updater)
+            fork_updater: true,
             more_options_rows: std::collections::BTreeMap::new(),
             mft_list: std::collections::BTreeMap::new(),
             shortcuts: std::collections::BTreeMap::new(),

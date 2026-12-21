@@ -363,8 +363,15 @@ fn git(args: &[&str]) -> Option<String> {
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
 }
 
-/// `repo = "owner/name"` from `release.toml`: the GitHub repo that hosts releases.
+/// `repo = "owner/name"` from `ARKE_RELEASES_REPO` or `release.toml`: the GitHub repo that hosts
+/// releases.
 fn releases_repo() -> String {
+    // FORK(updater): allow fork builds to target the fork repo without editing release.toml.
+    if let Ok(repo) = std::env::var("ARKE_RELEASES_REPO")
+        && !repo.trim().is_empty()
+    {
+        return repo.trim().to_string();
+    }
     std::fs::read_to_string(root().join("release.toml"))
         .unwrap_or_default()
         .lines()
@@ -520,8 +527,56 @@ fn release_version(channel: &str, args: &[String]) -> Result<String> {
             fmt_triple(next_version(&changes)?),
             today()
         )),
-        other => bail!("unknown channel: {other} (stable, rc, nightly)"),
+        // FORK(updater): fork releases use `<cargo-version>-my.<N>` (e.g. `0.14.1-my.3`).
+        "fork" => {
+            let ver = value_of(args, "--version")
+                .or_else(|| std::env::var("ARKE_FORK_VERSION").ok())
+                .filter(|v| !v.trim().is_empty())
+                .context("fork channel needs --version <cargo>-my.<N> or ARKE_FORK_VERSION")?;
+            validate_fork_version(&ver, &fmt_triple(current_version()?))?;
+            Ok(ver)
+        }
+        other => bail!("unknown channel: {other} (stable, rc, nightly, fork)"),
     }
+}
+
+// FORK(updater): validates `<base>-my.<positive integer>` for fork releases.
+fn validate_fork_version(version: &str, base: &str) -> Result<()> {
+    let prefix = format!("{base}-my.");
+    let number = version
+        .strip_prefix(&prefix)
+        .with_context(|| format!("fork version {version} must start with {prefix}"))?;
+    ensure!(
+        !number.is_empty()
+            && number.chars().all(|c| c.is_ascii_digit())
+            && number.parse::<u32>().is_ok_and(|n| n > 0),
+        "fork release number in {version} must be a positive integer"
+    );
+    Ok(())
+}
+
+// FORK(updater): markdown release notes for a fork build (custom file via ARKE_FORK_NOTES_FILE).
+fn fork_release_notes(version: &str) -> String {
+    if let Ok(path) = std::env::var("ARKE_FORK_NOTES_FILE")
+        && !path.trim().is_empty()
+        && let Ok(text) = std::fs::read_to_string(path.trim())
+    {
+        return text;
+    }
+    let base = current_version().map_or_else(|_| "upstream".to_owned(), fmt_triple);
+    let repo = releases_repo();
+    let repo_line = if repo.is_empty() {
+        String::new()
+    } else {
+        format!("- Updates: signed GitHub Releases from `{repo}`\n")
+    };
+    format!(
+        "### My Arke {version}\n\n\
+         - Branding: app displays as **My Arke** (toggleable in Settings › About › Advanced)\n\
+         {repo_line}\
+         - Context menu fork tools under **Name & list ›**: Copy name(s) / basename(s), Copy by list…, Rename by list…\n\
+         - Upstream base: Arke `{base}`\n"
+    )
 }
 
 /// Release notes: this version's CHANGELOG section for stable, pending changesets for RC and
@@ -536,6 +591,10 @@ fn release_notes(channel: &str, version: &str) -> String {
             return rest[..end].trim().to_string();
         }
         return String::new();
+    }
+    if channel == "fork" {
+        // FORK(updater)
+        return fork_release_notes(version);
     }
     let changes = changesets();
     if changes.is_empty() {
@@ -1098,6 +1157,7 @@ fn sign(file: &Path, asset: &str, version: &str, key: &minisign::SecretKey) -> R
     )
     .map_err(|e| anyhow!("signing {}: {e}", file.display()))?;
     // A key that isn't the one built into Arke would publish a release no Arke can update to.
+    let keys_file = update_keys_file();
     let keys = arke_keys()?;
     let checks = keys.iter().any(|key| {
         std::fs::File::open(file)
@@ -1105,7 +1165,7 @@ fn sign(file: &Path, asset: &str, version: &str, key: &minisign::SecretKey) -> R
     });
     ensure!(
         checks,
-        "the signing key doesn't match the update keys in {UPDATE_KEYS_FILE}"
+        "the signing key doesn't match the update keys in {keys_file}"
     );
     let path = root().join("dist").join(format!("{asset}.minisig"));
     std::fs::write(&path, signature.to_string())
@@ -1125,6 +1185,7 @@ fn check_key(key: &minisign::SecretKey) -> Result<()> {
         None,
     )
     .map_err(|e| anyhow!("signing: {e}"))?;
+    let keys_file = update_keys_file();
     let checks = arke_keys()?.iter().any(|public| {
         minisign::verify(
             public,
@@ -1138,7 +1199,7 @@ fn check_key(key: &minisign::SecretKey) -> Result<()> {
     });
     ensure!(
         checks,
-        "the signing key doesn't match the update keys in {UPDATE_KEYS_FILE}"
+        "the signing key doesn't match the update keys in {keys_file}"
     );
     Ok(())
 }
@@ -1152,21 +1213,63 @@ fn cmd_sign_check() -> Result<()> {
 
 /// Where Arke's update public keys are (`KEYS`).
 const UPDATE_KEYS_FILE: &str = "crates/app/src/update_sig.rs";
+// FORK(branding): display name for fork builds (`ARKE_APP_NAME`, defaulting to "My Arke").
+fn fork_app_name() -> String {
+    std::env::var("ARKE_APP_NAME")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| "My Arke".into())
+}
+
+// FORK(updater): fork releases sign against the fork public key instead of upstream's.
+const FORK_UPDATE_KEYS_FILE: &str = "crates/app/src/fork/updater.rs";
+
+fn is_fork_release() -> bool {
+    std::env::var("ARKE_FORK_RELEASE").as_deref() == Ok("1")
+}
+
+fn update_keys_file() -> &'static str {
+    if is_fork_release() {
+        FORK_UPDATE_KEYS_FILE
+    } else {
+        UPDATE_KEYS_FILE
+    }
+}
 
 /// The update public keys built into Arke, read from its source.
 fn arke_keys() -> Result<Vec<minisign::PublicKey>> {
-    let source = std::fs::read_to_string(root().join(UPDATE_KEYS_FILE))
-        .with_context(|| format!("reading {UPDATE_KEYS_FILE}"))?;
+    arke_keys_from(update_keys_file())
+}
+
+fn arke_keys_from(file: &str) -> Result<Vec<minisign::PublicKey>> {
+    let source =
+        std::fs::read_to_string(root().join(file)).with_context(|| format!("reading {file}"))?;
     let keys: Vec<minisign::PublicKey> = source
         .split('"')
         .filter(|part| part.starts_with("RW"))
         .filter_map(|part| minisign::PublicKey::from_base64(part).ok())
         .collect();
-    ensure!(
-        !keys.is_empty(),
-        "no update keys found in {UPDATE_KEYS_FILE}"
-    );
+    ensure!(!keys.is_empty(), "no update keys found in {file}");
     Ok(keys)
+}
+
+// FORK(updater): generates an unencrypted minisign keypair, writes the secret key box to
+// `out_path`, and prints only the base64 public key to stdout.
+fn cmd_fork_keygen(args: &[String]) -> Result<()> {
+    let out_path = args
+        .first()
+        .context("usage: cargo xtask fork-keygen <secret-key-output-path>")?;
+    let pair = minisign::KeyPair::generate_unencrypted_keypair()
+        .map_err(|e| anyhow!("generating minisign keypair: {e}"))?;
+    let secret_box = pair
+        .sk
+        .to_box(None)
+        .map_err(|e| anyhow!("encoding secret key: {e}"))?
+        .to_string();
+    std::fs::write(out_path, secret_box)
+        .with_context(|| format!("writing secret key to {out_path}"))?;
+    println!("{}", pair.pk.to_base64());
+    Ok(())
 }
 
 /// Release asset name of the notes in `lang`: the English release notes, or the changelog in
@@ -1180,13 +1283,28 @@ fn notes_asset(version: &str, lang: &str) -> String {
 }
 
 /// Builds the installer around `exe` with Inno Setup; returns its path.
-fn build_setup(iscc: &Path, version: &str, arch: Arch, exe: &Path, dist: &Path) -> Result<PathBuf> {
-    let status = Command::new(iscc)
-        .arg("/Q")
+fn build_setup(
+    iscc: &Path,
+    version: &str,
+    arch: Arch,
+    exe: &Path,
+    dist: &Path,
+    fork_app_name: Option<(&str, &str)>,
+) -> Result<PathBuf> {
+    let mut cmd = Command::new(iscc);
+    cmd.arg("/Q")
         .arg(format!("/DAppVersion={version}"))
         .arg(format!("/DArch={}", arch.name))
         .arg(format!("/DSourceExe={}", exe.display()))
-        .arg(format!("/O{}", dist.display()))
+        .arg(format!("/O{}", dist.display()));
+    // FORK(branding, updater): pass fork display name and repo into installer/arke.iss.
+    if let Some((app_name, repo)) = fork_app_name {
+        cmd.arg(format!("/DAppName={app_name}"));
+        if !repo.is_empty() {
+            cmd.arg(format!("/DAppRepo={repo}"));
+        }
+    }
+    let status = cmd
         .arg(root().join("installer").join("arke.iss"))
         .status()
         .with_context(|| format!("running {}", iscc.display()))?;
@@ -1238,12 +1356,17 @@ fn cmd_build(args: &[String]) -> Result<(String, Vec<PathBuf>)> {
     for arch in &arches {
         command.args(["--target", arch.target]);
     }
+    let is_fork = channel == "fork";
+    let built_channel = if is_fork { "stable" } else { channel };
+    let app_name = (is_fork || is_fork_release()).then(fork_app_name);
     let status = command
         .env("CARGO_TARGET_DIR", &target_dir)
         .env("ARKE_VERSION", &version)
-        .env("ARKE_CHANNEL", channel)
+        .env("ARKE_CHANNEL", built_channel)
         .env("ARKE_COMMIT", &commit)
         .env("ARKE_RELEASES_REPO", &repo)
+        // FORK(branding)
+        .env("ARKE_APP_NAME", app_name.as_deref().unwrap_or_default())
         .current_dir(root())
         .status()
         .with_context(|| format!("running {cargo} build"))?;
@@ -1276,7 +1399,8 @@ fn cmd_build(args: &[String]) -> Result<(String, Vec<PathBuf>)> {
             .with_context(|| format!("copying {} to {}", built_pdb.display(), pdb.display()))?;
         match iscc() {
             Some(iscc) => {
-                let setup = build_setup(&iscc, &version, arch, &exe, &dist)?;
+                let setup_brand = app_name.as_deref().map(|n| (n, repo.as_str()));
+                let setup = build_setup(&iscc, &version, arch, &exe, &dist, setup_brand)?;
                 let (hash, len) = write_sha256(&setup)?;
                 println!(
                     "done: {} ({:.1} MB, SHA-256 {hash})",
@@ -1452,7 +1576,7 @@ fn cmd_publish(args: &[String]) -> Result<()> {
     // The README's `latest/download` links: the same files under names without the version. Only
     // a stable release is "latest". Arke itself takes the files with the version in their name;
     // these get a checksum and a signature too, so a download through the links can be verified.
-    let fixed = if channel == "stable" {
+    let fixed = if matches!(channel.as_str(), "stable" | "fork") {
         make_latest_copies(&packaged, &version)?
     } else {
         Vec::new()
@@ -1525,6 +1649,13 @@ fn cmd_publish(args: &[String]) -> Result<()> {
         .with_context(|| format!("listing the releases failed: {releases}"))?
         .iter()
         .find(|r| r["tag_name"] == tag.as_str());
+    let release_title = if channel == "fork" {
+        // FORK(branding)
+        format!("{} {version}", fork_app_name())
+    } else {
+        format!("Arke {version}")
+    };
+    let prerelease = !matches!(channel.as_str(), "stable" | "fork");
     let release = match before {
         Some(release) => {
             println!("{tag} is there already: uploading what it lacks");
@@ -1535,9 +1666,9 @@ fn cmd_publish(args: &[String]) -> Result<()> {
             "releases",
             Some(&serde_json::json!({
                 "tag_name": tag,
-                "name": format!("Arke {version}"),
+                "name": release_title,
                 "body": release_page(&repo, &version, &packaged, &notes),
-                "prerelease": channel != "stable",
+                "prerelease": prerelease,
                 "draft": true,
             })),
         )?,
@@ -1609,9 +1740,11 @@ fn main() -> ExitCode {
         Some("build") => cmd_build(rest).map(|_| ()),
         Some("publish") => cmd_publish(rest),
         Some("sign-check") => cmd_sign_check(),
+        // FORK(updater)
+        Some("fork-keygen") => cmd_fork_keygen(rest),
         Some("gpui-patches") => gpui_patches::run(&root(), rest),
         _ => Err(anyhow!(
-            "usage: cargo xtask <change|status|version|release-version|i18n|licenses|build|publish|sign-check|gpui-patches> ..."
+            "usage: cargo xtask <change|status|version|release-version|i18n|licenses|build|publish|sign-check|fork-keygen|gpui-patches> ..."
         )),
     };
     match result {
@@ -2154,5 +2287,24 @@ mod tests {
             trusted_comment("arke-0.9.0.exe", "0.9.0"),
             "file:arke-0.9.0.exe version:0.9.0"
         );
+    }
+
+    // FORK(updater)
+    #[test]
+    fn validates_fork_versions() {
+        assert!(validate_fork_version("0.14.1-my.3", "0.14.1").is_ok());
+        assert!(validate_fork_version("0.14.1-my.10", "0.14.1").is_ok());
+        assert!(validate_fork_version("0.14.1-my.0", "0.14.1").is_err());
+        assert!(validate_fork_version("0.14.1-my.abc", "0.14.1").is_err());
+        assert!(validate_fork_version("0.14.0-my.3", "0.14.1").is_err());
+        assert!(validate_fork_version("0.14.1-rc.1", "0.14.1").is_err());
+    }
+
+    // FORK(updater)
+    #[test]
+    fn fork_release_notes_name_my_arke() {
+        let notes = fork_release_notes("0.14.1-my.3");
+        assert!(notes.contains("My Arke 0.14.1-my.3"), "{notes}");
+        assert!(notes.contains("Name & list"), "{notes}");
     }
 }

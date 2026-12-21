@@ -65,7 +65,8 @@ pub(super) fn update_card(
             s,
             &state,
             crate::update_quiet::hidden(cx),
-            crate::update_quiet::host(cx).has_source(),
+            // FORK(updater)
+            crate::update_quiet::host(cx).has_source() && crate::fork::updater::source_allowed(cx),
             shell,
             ui,
             cx.weak_entity(),

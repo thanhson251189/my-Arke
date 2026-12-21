@@ -3292,13 +3292,14 @@ fn window_title_follows_the_active_tab(cx: &mut TestAppContext) {
     let view = ws.update(cx, |ws, _| ws.active_view().clone());
     wait_until(cx, &view, "alpha", loaded(r"C:\alpha"));
     cx.run_until_parked();
-    assert_eq!(cx.window_title().as_deref(), Some("alpha - Arke"));
+    // FORK(branding)
+    assert_eq!(cx.window_title().as_deref(), Some("alpha - My Arke"));
     open_tabs(&ws, cx, &[r"C:\beta"]);
     cx.run_until_parked();
-    assert_eq!(cx.window_title().as_deref(), Some("beta - Arke"));
+    assert_eq!(cx.window_title().as_deref(), Some("beta - My Arke"));
     ws.update_in(cx, |ws, window, cx| ws.activate(0, window, cx));
     cx.run_until_parked();
-    assert_eq!(cx.window_title().as_deref(), Some("alpha - Arke"));
+    assert_eq!(cx.window_title().as_deref(), Some("alpha - My Arke"));
 }
 
 /// In a split tab the title follows the pane in use; a page names the window after the page.
@@ -3314,15 +3315,16 @@ fn window_title_follows_the_active_pane_and_names_pages(cx: &mut TestAppContext)
     let view = ws.update(cx, |ws, _| ws.active_view().clone());
     wait_until(cx, &view, "alpha", loaded(r"C:\alpha"));
     let title = |cx: &mut VisualTestContext| cx.window_title().unwrap_or_default();
-    let page = |key: &str| format!("{} - Arke", t!(key));
+    // FORK(branding)
+    let page = |key: &str| format!("{} - {}", t!(key), crate::fork::branding::FORK_APP_NAME);
 
     let (left, right) = split_to(&ws, cx, r"C:\beta");
     right.update(cx, |_, cx| cx.emit(ExplorerEvent::Activated));
     cx.run_until_parked();
-    assert_eq!(title(cx), "beta - Arke");
+    assert_eq!(title(cx), "beta - My Arke");
     left.update(cx, |_, cx| cx.emit(ExplorerEvent::Activated));
     cx.run_until_parked();
-    assert_eq!(title(cx), "alpha - Arke");
+    assert_eq!(title(cx), "alpha - My Arke");
 
     ws.update_in(cx, |ws, window, cx| {
         ws.open_external(Target::RecycleBin, Vec::new(), window, cx);
@@ -3340,7 +3342,53 @@ fn window_title_follows_the_active_pane_and_names_pages(cx: &mut TestAppContext)
     // Back to the split tab.
     ws.update_in(cx, |ws, window, cx| ws.activate(0, window, cx));
     cx.run_until_parked();
-    assert_eq!(title(cx), "alpha - Arke");
+    assert_eq!(title(cx), "alpha - My Arke");
+}
+
+/// FORK(branding): turning off `fork_branding` switches window title and About header back to Arke.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn fork_branding_toggle_switches_window_title_and_about_header(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_many(r"C:\alpha", 1);
+    let (ws, cx) = setup_workspace(cx, fs, r"C:\alpha");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "alpha", loaded(r"C:\alpha"));
+    cx.simulate_resize(gpui::size(gpui::px(1400.), gpui::px(2400.)));
+    cx.run_until_parked();
+    assert_eq!(cx.window_title().as_deref(), Some("alpha - My Arke"));
+
+    cx.dispatch_action(crate::workspace::OpenSettings);
+    cx.run_until_parked();
+    super::settings_category(cx, &t!("settings.about"));
+    cx.run_until_parked();
+    assert_eq!(
+        cx.window_title().as_deref(),
+        Some(format!("{} - My Arke", t!("settings.title")).as_str())
+    );
+    screen::connect(cx);
+    assert!(
+        screen::Screen::read(cx)
+            .nodes()
+            .any(|n| n.label() == "My Arke"),
+        "About header should show My Arke"
+    );
+
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx)
+            .update(cx, |s, cx| s.update(|st| st.fork_branding = false, cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        cx.window_title().as_deref(),
+        Some(format!("{} - Arke", t!("settings.title")).as_str())
+    );
+    assert!(
+        screen::Screen::read(cx)
+            .nodes()
+            .any(|n| n.label() == "Arke"),
+        "About header should switch back to Arke"
+    );
 }
 
 // --- History menus that go stale, the timeline, pinned tabs (#152) ---

@@ -61,6 +61,8 @@ impl Version {
     pub(crate) fn channel(&self) -> Channel {
         match self.pre.first().map(String::as_str) {
             None => Channel::Stable,
+            // FORK(updater): fork releases (`0.14.1-my.3`) ship on the stable channel.
+            Some(tag) if crate::fork::updater::is_fork_prerelease(tag) => Channel::Stable,
             Some("rc") => Channel::Rc,
             Some(_) => Channel::Nightly,
         }
@@ -1350,6 +1352,11 @@ impl UpdateState {
 
 /// Check for updates in the background; results go to [`UpdateState`].
 pub(crate) fn start_check(channel: Channel, cx: &mut App) {
+    // FORK(updater)
+    if !crate::fork::updater::source_allowed(cx) {
+        UpdateState::set(cx, UpdateState::Idle);
+        return;
+    }
     if matches!(
         UpdateState::get(cx),
         UpdateState::Checking | UpdateState::Downloading(..)
@@ -1711,7 +1718,8 @@ pub(crate) fn channel_changed(channel: Channel, cx: &mut App) {
         .read(cx)
         .settings
         .update_auto;
-    let can_check = auto && !build_info::RELEASES_REPO.is_empty() && package_manager().is_none();
+    // FORK(updater)
+    let can_check = auto && crate::fork::updater::has_source(cx) && package_manager().is_none();
     // A background download the new channel doesn't offer is dropped; one it does stays.
     if crate::update_quiet::channel_changed(channel, cx) {
         if can_check {
@@ -1735,7 +1743,11 @@ pub(crate) fn auto_changed(cx: &mut App) {
         .read(cx)
         .settings
         .clone();
-    if !settings.update_auto || !crate::update_quiet::host(cx).can_update() {
+    // FORK(updater)
+    if !settings.update_auto
+        || !crate::fork::updater::source_allowed(cx)
+        || !crate::update_quiet::host(cx).can_update()
+    {
         return;
     }
     start_check(settings.update_channel(), cx);
@@ -1768,7 +1780,8 @@ pub(crate) fn auto_check(cx: &mut App) {
         .read(cx)
         .settings
         .clone();
-    if !settings.update_auto || build_info::RELEASES_REPO.is_empty() || package_manager().is_some()
+    // FORK(updater)
+    if !settings.update_auto || !crate::fork::updater::has_source(cx) || package_manager().is_some()
     {
         return;
     }
