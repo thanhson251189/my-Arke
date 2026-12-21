@@ -1,0 +1,89 @@
+
+## Mẫu ghi một tính năng
+
+Khuôn cho file chi tiết `docs/fork/<tên>.md`:
+
+### Tên tính năng — trạng thái (đã nối / một phần / chưa nối)
+
+- Mục đích: tính năng này làm gì, vì sao cần.
+- Cách chạy: luồng ngắn gọn (mấy gạch đầu dòng hoặc sơ đồ mũi tên) để nhìn
+  là hiểu các mảnh ghép nối nhau thế nào.
+- File mới: những file nào, mỗi file làm việc gì.
+- Chỗ nối trong code gốc: file và vị trí đã sửa, hoặc "chưa có".
+  Trùng với các dòng của bảng "Bảng chỗ nối" bên dưới — khi cập nhật từ
+  repo gốc thì dò bảng đó, file này chỉ giải thích thêm.
+- Đã kiểm tra: lệnh đã chạy và kết quả. Phần chưa kiểm tra thì ghi rõ là chưa.
+- Cách gỡ bỏ: cần xóa những gì để app về như bản gốc.
+- Lưu ý: giấy phép, hạn chế, việc còn dở (nếu có).
+
+
+# Thay đổi của fork
+
+Các tính năng fork thêm lên trên upstream Arke. Mỗi tính năng nằm trong module riêng, có công tắc
+trong Settings; khi tắt công tắc, app chạy y như bản gốc.
+
+## Tính năng
+
+| Tính năng | Trạng thái | Công tắc (Settings) | Chi tiết |
+| --- | --- | --- | --- |
+| copy-names — "Copy name(s)" và "Copy basename(s)" trong menu chuột phải | đã nối | Context menu › Copy name(s) and basename(s) (`fork_copy_names`, mặc định bật) | [docs/fork/copy-names.md](docs/fork/copy-names.md) |
+| copy-by-list — hộp thoại chọn/sao chép tệp theo danh sách tên dán từ clipboard | đã nối | Context menu › Copy by list (`fork_copy_by_list`, mặc định bật) | [docs/fork/copy-by-list.md](docs/fork/copy-by-list.md) |
+| rename-by-list — hộp thoại đổi tên hàng loạt từ danh sách 2 cột dán từ clipboard | đã nối | Context menu › Rename by list (`fork_rename_by_list`, mặc định bật) | [docs/fork/rename-by-list.md](docs/fork/rename-by-list.md) |
+
+## Bảng chỗ nối
+
+Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh dấu `// FORK(<tên>)`.
+
+| Tính năng | File | Chỗ sửa |
+| --- | --- | --- |
+| copy-names | `crates/app/src/lib.rs` | khai báo `mod fork;` ngay sau `mod follow_settings;` |
+| copy-names | `crates/app/src/explorer/menu.rs` | 2 biến thể `MenuCommand::CopyNames`, `MenuCommand::CopyBasenames` sau `CopyPath`; thêm 2 lệnh vào nhánh icon `Icon::CopyPath` trong `glyph_for`; mở rộng `MenuItem::glyph` lên `pub(crate)` để test kiểm tra icon |
+| copy-names | `crates/app/src/explorer/menu/build.rs` | `make_context_menu`: gọi `self.insert_fork_menu(&mut entries, &targets, cx)` để gom vào menu con **Name & list ›** ngay dưới `CopyPath`/`CopyRelativePath` và chạy `decorate(&mut children)` (gán icon đầy đủ) |
+| copy-names | `crates/app/src/explorer/menu/commands.rs` | `run_menu_command`: nhánh `C::CopyNames | C::CopyBasenames` gọi `fork::copy_names::copy` |
+| copy-names | `crates/app/src/settings.rs` | field `Settings::fork_copy_names` (mặc định `true`) trong struct và `impl Default` |
+| copy-names | `crates/app/src/settings/read.rs` | thêm `fork_copy_names` vào danh sách `plain` của macro `settings!` |
+| copy-names | `crates/app/src/workspace/settings_panel/context_menu.rs` | hàm `fork_copy_names` vẽ thẻ công tắc `switch("fork-copy-names", ...)` |
+| copy-names | `crates/app/src/workspace/settings_panel/registry.rs` | dòng `Row` mới `(P::ContextMenu, G::Menu, 9)`, key `fork-copy-names`, `on_off!(fork_copy_names)` |
+| copy-names | `crates/app/locales/menus.yml` | cuối file: `menu.fork_copy_names`, `menu.fork_copy_basenames`, `access.copy_names`, `access.copy_basenames`, `menu.fork_tools`, `access.fork_tools` (đủ 15 ngôn ngữ) |
+| copy-names | `crates/app/locales/settings.yml` | cuối file: `fork.setting_copy_names`, `fork.setting_copy_names_desc` (đủ 15 ngôn ngữ) |
+| copy-names | `crates/app/locales/operations.yml` | cuối file: `fork.names_copied_one`, `fork.names_copied_other` (đủ 15 ngôn ngữ) |
+| copy-names | `crates/app/src/tests/context_menu.rs` | cuối file: test `fork_copy_names_rows_copy_names_and_basenames` (đánh dấu `FORK(copy-names)` trong doc comment) |
+| copy-by-list | `crates/app/src/fork.rs` | khai báo `pub(crate) mod copy_by_list;` |
+| copy-by-list | `crates/app/src/explorer.rs` | `bind_keys`: gọi `fork::copy_by_list::dialog::bind_keys(cx)`; struct `Explorer`: field `fork_copy_list` (khởi tạo `None`), mở rộng `events_tx` và `list_focus` lên `pub(crate)` |
+| copy-by-list | `crates/app/src/explorer/selection.rs` | mở rộng `scroll_to_index` lên `pub(crate)` |
+| copy-by-list | `crates/app/src/explorer/ops.rs` | mở rộng `put_on_clipboard` lên `pub(crate)` |
+| copy-by-list | `crates/app/src/explorer/view.rs` | `render_floating`: thêm `self.render_copy_by_list(window, cx)` |
+| copy-by-list, rename-by-list | `crates/app/src/explorer/list_ime.rs` | `takes_composed_text`: thêm `&& !self.fork_dialog_open()` |
+| copy-by-list, rename-by-list | `crates/app/src/fork.rs` | `impl Explorer { fork_dialog_open }`: gộp điều kiện "một trong hai dialog fork đang mở" thành một hàm để code gốc chỉ gọi một chỗ |
+| copy-by-list, rename-by-list | `crates/app/src/explorer/view.rs` | `unless_asking`: thêm `&& !this.fork_dialog_open()`; nhánh `FocusOtherPane`: thêm `|| this.fork_dialog_open()` (đánh dấu `// FORK(copy-by-list, rename-by-list)`) để phím tắt pane không lọt ra sau dialog |
+| copy-by-list, rename-by-list | `crates/app/src/explorer/selection.rs` | `space_preview_action` và `on_list_key_down`: thêm `\|\| self.fork_dialog_open()` (đánh dấu `// FORK(copy-by-list, rename-by-list)`) |
+| copy-by-list | `crates/app/src/explorer/menu.rs` | biến thể `MenuCommand::CopyByList` và map `C::CopyByList => Icon::Copy` trong `glyph_for` |
+| copy-by-list | `crates/app/src/explorer/menu/build.rs` | `insert_fork_menu`: thêm `CopyByList` vào menu con **Name & list ›** khi `self.model.is_some()`, `!self.search.mode`, `fork::copy_by_list::enabled(cx)` |
+| copy-by-list | `crates/app/src/explorer/menu/commands.rs` | `run_menu_command`: nhánh `C::CopyByList` gọi `self.open_copy_by_list(window, cx)` |
+| copy-by-list | `crates/app/src/settings.rs` | field `Settings::fork_copy_by_list` (mặc định `true`) trong struct và `impl Default` |
+| copy-by-list | `crates/app/src/settings/read.rs` | thêm `fork_copy_by_list` vào danh sách `plain` của macro `settings!` |
+| copy-by-list | `crates/app/src/workspace/settings_panel/context_menu.rs` | hàm `fork_copy_by_list` vẽ thẻ công tắc `switch("fork-copy-by-list", ...)` |
+| copy-by-list | `crates/app/src/workspace/settings_panel/registry.rs` | dòng `Row` mới `(P::ContextMenu, G::Menu, 10)`, key `fork-copy-by-list`, `on_off!(fork_copy_by_list)` |
+| copy-by-list | `crates/app/locales/menus.yml` | cuối file: `menu.fork_copy_by_list`, `access.copy_by_list` (đủ 15 ngôn ngữ) |
+| copy-by-list | `crates/app/locales/settings.yml` | cuối file: `fork.setting_copy_by_list`, `fork.setting_copy_by_list_desc` (đủ 15 ngôn ngữ) |
+| copy-by-list | `crates/app/locales/operations.yml` | cuối file: các khóa `fork.copy_list_*` (đủ 15 ngôn ngữ) |
+| copy-by-list | `crates/app/src/tests/keyboard_reach.rs` | thêm `Surface` `"copy by list"` và test `copy_by_list_by_keyboard` |
+| copy-by-list | `crates/app/src/tests/context_menu.rs` | cuối file: test `fork_copy_by_list_selects_and_copies_matched_files` |
+| copy-by-list, rename-by-list | `crates/app/src/tests/context_menu.rs` | cuối file: test `fork_dialogs_own_the_keyboard` (phím tắt pane và Ctrl+L bị chặn khi một trong hai dialog mở) |
+| rename-by-list | `crates/app/src/fork.rs` | khai báo `pub(crate) mod rename_by_list;` |
+| rename-by-list | `crates/app/src/explorer.rs` | `bind_keys`: gọi `fork::rename_by_list::dialog::bind_keys(cx)`; struct `Explorer`: field `fork_rename_list` (khởi tạo `None`) |
+| rename-by-list | `crates/app/src/explorer/ops.rs` | thêm `Explorer::run_rename_many` sau `commit_batch_rename` |
+| rename-by-list | `crates/app/src/explorer/navigation.rs` | mở rộng `refused_in_archive` lên `pub(crate)` |
+| rename-by-list | `crates/app/src/explorer/view.rs` | `render_floating`: thêm `self.render_rename_by_list(window, cx)` |
+| rename-by-list | `crates/app/src/explorer/menu.rs` | biến thể `MenuCommand::RenameByList` và gộp vào nhánh `Icon::Rename` trong `glyph_for` |
+| rename-by-list | `crates/app/src/explorer/menu/build.rs` | `insert_fork_menu`: thêm `RenameByList` vào menu con **Name & list ›**; thêm `RenameByList` vào `renames` và `not_in_fixed_archive` |
+| rename-by-list | `crates/app/src/explorer/menu/commands.rs` | `run_menu_command`: nhánh `C::RenameByList` gọi `self.open_rename_by_list(window, cx)` |
+| rename-by-list | `crates/app/src/settings.rs` | field `Settings::fork_rename_by_list` (mặc định `true`) trong struct và `impl Default` |
+| rename-by-list | `crates/app/src/settings/read.rs` | thêm `fork_rename_by_list` vào danh sách `plain` của macro `settings!` |
+| rename-by-list | `crates/app/src/workspace/settings_panel/context_menu.rs` | hàm `fork_rename_by_list` vẽ thẻ công tắc `switch("fork-rename-by-list", ...)` |
+| rename-by-list | `crates/app/src/workspace/settings_panel/registry.rs` | dòng `Row` mới `(P::ContextMenu, G::Menu, 11)`, key `fork-rename-by-list`, `on_off!(fork_rename_by_list)` |
+| rename-by-list | `crates/app/locales/menus.yml` | cuối file: `menu.fork_rename_by_list`, `access.rename_by_list` (đủ 15 ngôn ngữ) |
+| rename-by-list | `crates/app/locales/settings.yml` | cuối file: `fork.setting_rename_by_list`, `fork.setting_rename_by_list_desc` (đủ 15 ngôn ngữ) |
+| rename-by-list | `crates/app/locales/operations.yml` | cuối file: các khóa `fork.rename_list_*` (đủ 15 ngôn ngữ) |
+| rename-by-list | `crates/app/src/tests/keyboard_reach.rs` | thêm `Surface` `"rename by list"` và test `rename_by_list_by_keyboard` |
+| rename-by-list | `crates/app/src/tests/context_menu.rs` | cuối file: test `fork_rename_by_list_validates_and_renames_matched_files` |

@@ -92,6 +92,8 @@ impl Explorer {
             && !self.search.mode
             && !self.is_filtering()
             && !self.confirm_dialog.is_open()
+            // FORK(copy-by-list, rename-by-list)
+            && !self.fork_dialog_open()
     }
 
     /// A probe in the cursor item that notes where it is drawn, for the composition box and the

@@ -1,0 +1,101 @@
+# FORK(rename-by-list): Rename by list…
+
+Dialog opened from the **Name & list ›** submenu of the file list's item or background context
+menu (**Rename by list…**), right under **Copy path** (and after **Copy relative path** when
+present).
+
+## Purpose
+
+When renaming many files in the current folder from a spreadsheet mapping (`old_name` and
+`new_name`), users paste the two-column list into the dialog, review validation results, copy any
+problem lines back out, and execute all valid renames as one undoable `FileOp::RenameMany` batch.
+
+## How it works
+
+1. Right-click inside a folder (or on any item) → **Rename by list…**.
+2. Click **Paste list** (or press `Ctrl+V`) to parse clipboard lines:
+   - Tab-separated 2 columns (Excel / Google Sheets copy) or `old | new` in plain text.
+   - Blank lines are skipped; outer whitespace and matching double quotes are stripped; a pasted
+     path in the old column keeps only its file name (`C:\dir\a.pdf` → `a.pdf`). A new list
+     scrolls back to its first row.
+3. Options:
+   - **Keep original extension when missing** (default on): preserves the file's extension if the
+     new name omits one (`a.pdf` + `b` → `b.pdf`); folders are left unchanged.
+   - **Match old names without extension** (default off): falls back to matching unique file stems;
+     multiple matches are flagged as **Multiple matches**.
+4. Validation & safe ordering (`plan_renames`):
+   - Checks format, missing source, ambiguous match, duplicate source, Windows filename validity
+     (`arke_core::path::validate_file_name`), duplicate targets, existing target collisions
+     (fixed-point loop so failed outgoing renames also block incoming ones), and case-only renames.
+   - Topologically sorts safe chains (`a.txt → b.txt`, `b.txt → c.txt` executes `b.txt → c.txt`
+     first).
+   - Blocks true swap cycles (`a.txt → b.txt`, `b.txt → a.txt`) with **Swap cycle blocked**.
+   - The plan is recomputed against the folder as it is at the moment **Rename** is clicked, so
+     files that came or went while the dialog was open are checked again (a source now missing or
+     a target now taken is reported instead of applied). If the pane moved to another folder while
+     the dialog was open, the dialog closes without applying.
+5. **Copy issues** copies every invalid/blocked row as `old\tnew\treason` (tabs inside a cell, as in
+   a bad line with extra columns, become spaces so every line keeps three columns).
+6. **`ⓘ`** toggles a concise explanation inside the dialog.
+7. **Rename** runs valid rows via `Explorer::run_rename_many` (`FileOp::RenameMany`), so it runs in
+   the background and supports single-step Undo.
+
+## New files
+
+- `crates/app/src/fork/rename_by_list.rs` — toggle lookup, `parse_pairs`, `plan_renames`,
+  `format_issues`, unit tests.
+- `crates/app/src/fork/rename_by_list/dialog.rs` — dialog state, key bindings, `Explorer`
+  handlers, and GPUI dialog UI built strictly with `arke_ui::components` and `theme::*`.
+
+## Hooks (marked `// FORK(rename-by-list)` or `// FORK(copy-by-list, rename-by-list)`)
+
+- `crates/app/src/fork.rs` — `pub(crate) mod rename_by_list;` and `Explorer::fork_dialog_open`
+  (shared with copy-by-list, marked `FORK(copy-by-list, rename-by-list)`).
+- `crates/app/src/explorer.rs` — `bind_keys`, `fork_rename_list` field and `None` initializer.
+- `crates/app/src/explorer/ops.rs` — `Explorer::run_rename_many`.
+- `crates/app/src/explorer/navigation.rs` — `refused_in_archive` widened to `pub(crate)`.
+- `crates/app/src/explorer/view.rs` — includes `self.render_rename_by_list(window, cx)` in
+  `render_floating`; `unless_asking` and the `FocusOtherPane` branch check `fork_dialog_open()` so
+  pane shortcuts stay off while the dialog is open.
+- `crates/app/src/explorer/selection.rs` — `space_preview_action` and `on_list_key_down` also check
+  `self.fork_dialog_open()`.
+- `crates/app/src/explorer/list_ime.rs` — disables list IME type-ahead while the dialog is open.
+- `crates/app/src/explorer/menu.rs` — `MenuCommand::RenameByList` and `Icon::Rename` mapping.
+- `crates/app/src/explorer/menu/build.rs` — `insert_fork_menu` adds `RenameByList` to the **Name &
+  list ›** submenu and runs `decorate(&mut children)` for the item glyphs; `renames` and
+  `not_in_fixed_archive` hide `RenameByList` on read-only archives and read-only phones.
+- `crates/app/src/explorer/menu/commands.rs` — handles `C::RenameByList`.
+- `crates/app/src/settings.rs`, `crates/app/src/settings/read.rs` — `fork_rename_by_list`
+  (default `true`).
+- `crates/app/src/workspace/settings_panel/context_menu.rs`, `registry.rs` — Settings switch card
+  and row (`fork-rename-by-list`).
+- `crates/app/locales/{menus,settings,operations}.yml` — strings in all 15 languages.
+- `crates/app/src/tests/keyboard_reach.rs` — `rename by list` surface test.
+- `crates/app/src/tests/context_menu.rs` — `fork_rename_by_list_validates_and_renames_matched_files`
+  and `fork_dialogs_own_the_keyboard` (shared with copy-by-list).
+
+## Switch
+
+Settings › Context menu › **Rename by list** (`Settings::fork_rename_by_list`, default `true`).
+Off: the menu row is hidden and the app behaves exactly as upstream does.
+
+## Verification
+
+- `cargo fmt --all` — passed.
+- `cargo lint` — passed (whole workspace, 0 warnings).
+- `cargo nextest run -p arke-app` filtered to the fork tests, `keyboard_reach`, `source_checks`
+  and `the_panes_commands_do_nothing_behind_its_dialogs` — 38/38 passed (includes
+  `fork_dialogs_own_the_keyboard`, `format_issues_keeps_three_columns_when_a_bad_line_had_tabs`,
+  `fork_rename_by_list_validates_and_renames_matched_files`, and both keyboard-reach tests under
+  default and `changed_settings`).
+- `cargo nextest run -p xtask -E "test(i18n)"` — 27/27 passed.
+- `cargo nextest run --workspace --no-fail-fast` — 4,720 tests: 4,711 passed, 5 failed, 4 timed
+  out, 88 skipped; 0 failures in `arke-app`. The failures/timeouts are the same environment
+  tests as before (4 `arke-core` `tar.exe` archive tests, `arke-indexd` `power`, 4 `arke-platform`
+  Recycle Bin `fileops` tests).
+
+## How to remove
+
+Delete `crates/app/src/fork/rename_by_list.rs`, `crates/app/src/fork/rename_by_list/`, and
+`docs/fork/rename-by-list.md`; remove every block marked `// FORK(rename-by-list)` listed above,
+its locale keys, and its rows in `MY_CHANGES.md`.

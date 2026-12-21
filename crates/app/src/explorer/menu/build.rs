@@ -304,6 +304,8 @@ impl Explorer {
             net_search,
             new_list.as_ref(),
         );
+        // FORK(copy-names, copy-by-list, rename-by-list): single submenu right under "Copy path".
+        self.insert_fork_menu(&mut entries, &targets, cx);
         if let Some(kept) = cloud {
             add_cloud_items(&mut entries, kept);
         }
@@ -1427,7 +1429,8 @@ const fn takes_away(command: &MenuCommand) -> bool {
 }
 
 const fn renames(command: &MenuCommand) -> bool {
-    matches!(command, MenuCommand::Rename)
+    // FORK(rename-by-list)
+    matches!(command, MenuCommand::Rename | MenuCommand::RenameByList)
 }
 
 /// The menu for items on a phone or other device (`entries` as [`remote_menu`] made it): without
@@ -1468,6 +1471,8 @@ const fn not_in_fixed_archive(command: &MenuCommand) -> bool {
             C::Cut
                 | C::Paste
                 | C::Rename
+                // FORK(rename-by-list)
+                | C::RenameByList
                 | C::Delete
                 | C::DeleteForever
                 | C::NewFolder
@@ -1567,6 +1572,87 @@ pub(super) fn hide_entries(entries: Vec<MenuEntry>, hidden: &[String]) -> Vec<Me
         out.pop();
     }
     out
+}
+
+impl Explorer {
+    // FORK(copy-names, copy-by-list, rename-by-list): groups enabled fork commands into one
+    // "Name & list" submenu right under "Copy path" (and "Copy relative path" when present).
+    fn insert_fork_menu(
+        &self,
+        entries: &mut Vec<MenuEntry>,
+        targets: &[(PathBuf, bool)],
+        cx: &App,
+    ) {
+        let Some(pos) = entries
+            .iter()
+            .position(|e| matches!(e, MenuEntry::Item(i) if i.command == MenuCommand::CopyPath))
+        else {
+            return;
+        };
+        let mut at = pos + 1;
+        if matches!(
+            entries.get(at),
+            Some(MenuEntry::Item(i)) if i.command == MenuCommand::CopyRelativePath
+        ) {
+            at += 1;
+        }
+        let mut children = Vec::new();
+        if !targets.is_empty() && crate::fork::copy_names::enabled(cx) {
+            children.push(item(
+                lab("copy_names", t!("menu.fork_copy_names")),
+                None,
+                MenuCommand::CopyNames,
+            ));
+            children.push(item(
+                lab("copy_basenames", t!("menu.fork_copy_basenames")),
+                None,
+                MenuCommand::CopyBasenames,
+            ));
+        }
+        if self.model.is_some() && !self.search.mode {
+            let copy_on = crate::fork::copy_by_list::enabled(cx);
+            let rename_on = crate::fork::rename_by_list::enabled(cx);
+            if (copy_on || rename_on) && !children.is_empty() {
+                children.push(MenuEntry::Separator);
+            }
+            if copy_on {
+                children.push(item(
+                    lab("copy_by_list", t!("menu.fork_copy_by_list")),
+                    None,
+                    MenuCommand::CopyByList,
+                ));
+            }
+            if rename_on {
+                children.push(item(
+                    lab("rename_by_list", t!("menu.fork_rename_by_list")),
+                    None,
+                    MenuCommand::RenameByList,
+                ));
+            }
+        }
+        if children.is_empty() {
+            return;
+        }
+        // Assigns `glyph_for(...)` to every child item (including CopyNames and CopyBasenames).
+        decorate(&mut children);
+        let label = t!("menu.fork_tools");
+        let access = own_access("fork_tools", &label, None);
+        entries.insert(
+            at,
+            MenuEntry::Submenu {
+                label: label.into(),
+                access,
+                enabled: true,
+                icon: None,
+                glyph: Some(Icon::Bolt),
+                children,
+                shell: false,
+                lazy: None,
+                key: None,
+                pin: None,
+            },
+        );
+    }
 }
 
 /// Items for cloud folders: "Always keep on this device" (checked when all are, click again to

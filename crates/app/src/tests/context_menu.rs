@@ -862,3 +862,413 @@ fn the_lists_menus_show_a_key_only_on_the_rows_that_always_had_one(cx: &mut Test
         ]
     );
 }
+
+/// Returns `(command, glyph)` for every item inside the "Name & list" fork submenu (asserting it
+/// carries `Icon::Bolt` and sits right under "Copy path" when present).
+fn fork_submenu_items(
+    view: &Entity<Explorer>,
+    cx: &mut VisualTestContext,
+) -> Option<Vec<(MenuCommand, Option<crate::assets::Icon>)>> {
+    use crate::explorer::MenuEntryForTest as MenuEntry;
+    let want = t!("menu.fork_tools").into_owned();
+    view.update(cx, |v, _| {
+        let menu = v.context_menu.open.as_ref().expect("menu should be open");
+        let found = menu.entries.iter().find_map(|e| match e {
+            MenuEntry::Submenu {
+                label,
+                glyph,
+                children,
+                ..
+            } if **label == want => Some((*glyph, children)),
+            _ => None,
+        })?;
+        assert_eq!(found.0, Some(crate::assets::Icon::Bolt));
+        Some(
+            found
+                .1
+                .iter()
+                .filter_map(|e| match e {
+                    MenuEntry::Item(i) => Some((i.command, i.glyph)),
+                    _ => None,
+                })
+                .collect(),
+        )
+    })
+}
+
+/// FORK(copy-names): "Copy name(s)" and "Copy basename(s)" live in the "Name & list" submenu
+/// right under "Copy path" with their icons assigned, copy one name per line, keep folder dots,
+/// and disappear when switched off.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn fork_copy_names_rows_copy_names_and_basenames(cx: &mut TestAppContext) {
+    use crate::settings::SettingsStore;
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        r"C:\n",
+        vec![dir("v1.2"), file("abc.pdf", 1), file("def.pdf", 1)],
+    );
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, fs, Arc::clone(&shell), r"C:\n");
+    wait_until(cx, &view, "load", loaded(r"C:\n"));
+    let submenu_label = format!("{} ›", t!("menu.fork_tools"));
+    let copied = |what: &str, want: &str| {
+        wait_shell(what, || {
+            shell.clipboard_text.lock().as_deref() == Some(want)
+        });
+    };
+
+    // On by default: the submenu sits right under "Copy path" and both items have Icon::CopyPath.
+    right_click(&view, cx, Some(1));
+    let labels = menu_labels(&view, cx).expect("menu should be open");
+    let at = labels
+        .iter()
+        .position(|l| *l == t!("menu.copy_path"))
+        .expect("Copy path");
+    assert_eq!(labels[at + 1], submenu_label, "{labels:?}");
+    let items = fork_submenu_items(&view, cx).expect("fork submenu should exist");
+    assert!(
+        items.contains(&(MenuCommand::CopyNames, Some(crate::assets::Icon::CopyPath))),
+        "{items:?}"
+    );
+    assert!(
+        items.contains(&(
+            MenuCommand::CopyBasenames,
+            Some(crate::assets::Icon::CopyPath)
+        )),
+        "{items:?}"
+    );
+    *shell.clipboard_text.lock() = None;
+    run_command(&view, cx, MenuCommand::CopyNames);
+    copied("copy name", "abc.pdf");
+    // A folder named with a dot keeps its whole name as the basename.
+    right_click(&view, cx, Some(0));
+    *shell.clipboard_text.lock() = None;
+    run_command(&view, cx, MenuCommand::CopyBasenames);
+    copied("copy folder basename", "v1.2");
+    // Several files: one name per line, as Excel pastes rows.
+    cx.simulate_keystrokes("home down shift-down");
+    right_click(&view, cx, Some(2));
+    *shell.clipboard_text.lock() = None;
+    run_command(&view, cx, MenuCommand::CopyNames);
+    copied("copy names", "abc.pdf\r\ndef.pdf");
+    right_click(&view, cx, Some(2));
+    *shell.clipboard_text.lock() = None;
+    run_command(&view, cx, MenuCommand::CopyBasenames);
+    copied("copy basenames", "abc\r\ndef");
+    // Switched off, the submenu no longer contains the two commands; with all switches off it goes.
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.fork_copy_names = false, cx);
+        });
+    });
+    right_click(&view, cx, Some(1));
+    let items_off = fork_submenu_items(&view, cx).expect("list commands still enabled");
+    assert!(
+        !items_off
+            .iter()
+            .any(|(c, _)| matches!(c, MenuCommand::CopyNames | MenuCommand::CopyBasenames)),
+        "{items_off:?}"
+    );
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| {
+                    st.fork_copy_by_list = false;
+                    st.fork_rename_by_list = false;
+                },
+                cx,
+            );
+        });
+    });
+    right_click(&view, cx, Some(1));
+    assert!(fork_submenu_items(&view, cx).is_none());
+}
+
+/// FORK(copy-by-list): "Copy by list…" appears in the "Name & list" submenu for both item and
+/// background context menus, previews pasted names vs missing items, copies missing names,
+/// supports extension-free matching, selects only or selects and copies matched files, and
+/// disappears when switched off.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn fork_copy_by_list_selects_and_copies_matched_files(cx: &mut TestAppContext) {
+    use crate::settings::SettingsStore;
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        r"C:\l",
+        vec![
+            dir("v1.2"),
+            file("abc.pdf", 1),
+            file("def.pdf", 1),
+            file("ghi.txt", 1),
+        ],
+    );
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, fs, Arc::clone(&shell), r"C:\l");
+    wait_until(cx, &view, "load", loaded(r"C:\l"));
+    let submenu_label = format!("{} ›", t!("menu.fork_tools"));
+    let click_id = |cx: &mut VisualTestContext, id: &'static str| {
+        let at = cx
+            .debug_bounds(id)
+            .unwrap_or_else(|| panic!("{id} should be drawn"))
+            .center();
+        cx.simulate_click(at, gpui::Modifiers::none());
+        cx.run_until_parked();
+    };
+
+    // Background menu places the submenu right after "Copy path" with CopyByList + Icon::Copy.
+    right_click(&view, cx, None);
+    let bg_labels = menu_labels(&view, cx).expect("background menu should be open");
+    let bg_at = bg_labels
+        .iter()
+        .position(|l| *l == t!("menu.copy_path"))
+        .expect("Copy path");
+    assert_eq!(bg_labels[bg_at + 1], submenu_label, "{bg_labels:?}");
+    let bg_items = fork_submenu_items(&view, cx).expect("fork submenu should exist");
+    assert!(
+        bg_items.contains(&(MenuCommand::CopyByList, Some(crate::assets::Icon::Copy))),
+        "{bg_items:?}"
+    );
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+
+    // Item menu has it too; open the dialog from it.
+    right_click(&view, cx, Some(1));
+    let item_entries = fork_submenu_items(&view, cx).expect("fork submenu should exist");
+    assert!(
+        item_entries.contains(&(MenuCommand::CopyByList, Some(crate::assets::Icon::Copy))),
+        "{item_entries:?}"
+    );
+    run_command(&view, cx, MenuCommand::CopyByList);
+    cx.run_until_parked();
+
+    // Paste a list containing one missing name; copy missing back to the text clipboard.
+    cx.update(|_, cx| {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+            "abc.pdf\r\nmissing.pdf\r\ndef.pdf".to_owned(),
+        ));
+    });
+    click_id(cx, "fork-copy-list-paste");
+    *shell.clipboard_text.lock() = None;
+    click_id(cx, "fork-copy-list-copy-missing");
+    wait_shell("copy missing", || {
+        shell.clipboard_text.lock().as_deref() == Some("missing.pdf")
+    });
+
+    // "Select & Copy" closes the dialog, selects matched items, and puts them on the file clipboard.
+    *shell.clipboard.lock() = None;
+    click_id(cx, "fork-copy-list-ok");
+    assert!(view.update(cx, |v, _| v.fork_copy_list.is_none()));
+    assert_eq!(
+        view.update(cx, |v, _| selected_names(v)),
+        vec!["abc.pdf", "def.pdf"]
+    );
+    wait_shell("file clipboard", || shell.clipboard.lock().is_some());
+    let (copied_files, _) = shell.clipboard.lock().clone().expect("clipboard files");
+    assert!(!copied_files.cut);
+    assert_eq!(
+        copied_files.paths,
+        vec![
+            PathBuf::from(r"C:\l\abc.pdf"),
+            PathBuf::from(r"C:\l\def.pdf"),
+        ]
+    );
+
+    // Reopen, paste extension-less names, enable extension-free match, and click "Select only".
+    *shell.clipboard.lock() = None;
+    view.update_in(cx, Explorer::open_copy_by_list);
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string("abc\r\nv1.2".to_owned()));
+    });
+    click_id(cx, "fork-copy-list-paste");
+    click_id(cx, "fork-copy-list-no-ext");
+    click_id(cx, "fork-copy-list-select");
+    assert!(view.update(cx, |v, _| v.fork_copy_list.is_none()));
+    assert_eq!(
+        view.update(cx, |v, _| selected_names(v)),
+        vec!["v1.2", "abc.pdf"]
+    );
+    assert!(shell.clipboard.lock().is_none());
+
+    // Switched off, the submenu no longer contains CopyByList.
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.fork_copy_by_list = false, cx);
+        });
+    });
+    right_click(&view, cx, None);
+    let bg_off = fork_submenu_items(&view, cx).expect("rename still enabled");
+    assert!(
+        !bg_off.iter().any(|(c, _)| *c == MenuCommand::CopyByList),
+        "{bg_off:?}"
+    );
+}
+
+/// FORK(rename-by-list): "Rename by list…" sits inside the "Name & list" submenu for both item
+/// and background context menus, validates pasted 2-column pairs, orders safe chains before
+/// executing via `FileOp::RenameMany`, copies issue lines, and disappears when switched off.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn fork_rename_by_list_validates_and_renames_matched_files(cx: &mut TestAppContext) {
+    use crate::settings::SettingsStore;
+    let fs = FakeFs::new();
+    fs.insert_dir(
+        r"C:\r",
+        vec![file("a.pdf", 1), file("b.pdf", 1), file("c.txt", 1)],
+    );
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, fs, Arc::clone(&shell), r"C:\r");
+    wait_until(cx, &view, "load", loaded(r"C:\r"));
+    let submenu_label = format!("{} ›", t!("menu.fork_tools"));
+    let click_id = |cx: &mut VisualTestContext, id: &'static str| {
+        let at = cx
+            .debug_bounds(id)
+            .unwrap_or_else(|| panic!("{id} should be drawn"))
+            .center();
+        cx.simulate_click(at, gpui::Modifiers::none());
+        cx.run_until_parked();
+    };
+
+    // Background menu places the submenu right after "Copy path" with RenameByList + Icon::Rename.
+    right_click(&view, cx, None);
+    let bg_labels = menu_labels(&view, cx).expect("background menu should be open");
+    let path_at = bg_labels
+        .iter()
+        .position(|l| *l == t!("menu.copy_path"))
+        .expect("Copy path");
+    assert_eq!(bg_labels[path_at + 1], submenu_label, "{bg_labels:?}");
+    let bg_items = fork_submenu_items(&view, cx).expect("fork submenu should exist");
+    assert!(
+        bg_items.contains(&(MenuCommand::RenameByList, Some(crate::assets::Icon::Rename))),
+        "{bg_items:?}"
+    );
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+
+    // Item menu includes it too; open the dialog from it.
+    right_click(&view, cx, Some(0));
+    let item_entries = fork_submenu_items(&view, cx).expect("fork submenu should exist");
+    assert!(
+        item_entries.contains(&(MenuCommand::RenameByList, Some(crate::assets::Icon::Rename))),
+        "{item_entries:?}"
+    );
+    run_command(&view, cx, MenuCommand::RenameByList);
+    cx.run_until_parked();
+
+    // Paste a chain (`a -> b`, `b -> d`) without extensions plus one missing row.
+    cx.update(|_, cx| {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+            "a.pdf\tb\r\nb.pdf\td\r\nmissing.pdf\tx\r\n".to_owned(),
+        ));
+    });
+    click_id(cx, "fork-rename-list-paste");
+    *shell.clipboard_text.lock() = None;
+    click_id(cx, "fork-rename-list-copy-issues");
+    let missing_tag = t!("fork.rename_list_status_missing").into_owned();
+    let want_issue = format!("missing.pdf\tx\t{missing_tag}");
+    wait_shell("copy issues", || {
+        shell.clipboard_text.lock().as_deref() == Some(want_issue.as_str())
+    });
+
+    // Applying runs `b.pdf -> d.pdf` before `a.pdf -> b.pdf` via `FileOp::RenameMany`.
+    click_id(cx, "fork-rename-list-ok");
+    assert!(view.update(cx, |v, _| v.fork_rename_list.is_none()));
+    wait_shell("rename many", || !shell.ops().is_empty());
+    assert_eq!(
+        shell.ops(),
+        vec![FileOp::RenameMany {
+            items: vec![
+                (PathBuf::from(r"C:\r\b.pdf"), "d.pdf".to_owned()),
+                (PathBuf::from(r"C:\r\a.pdf"), "b.pdf".to_owned()),
+            ],
+        }]
+    );
+
+    // Switched off, the submenu no longer contains RenameByList.
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.fork_rename_by_list = false, cx);
+        });
+    });
+    right_click(&view, cx, None);
+    let bg_off = fork_submenu_items(&view, cx).expect("copy by list still enabled");
+    assert!(
+        !bg_off.iter().any(|(c, _)| *c == MenuCommand::RenameByList),
+        "{bg_off:?}"
+    );
+}
+
+/// FORK(copy-by-list, rename-by-list): the fork dialogs own the keyboard like the upstream
+/// confirmation does: no pane shortcut does anything behind their veil, and Ctrl+L cannot move the
+/// pane to another folder while one is open.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn fork_dialogs_own_the_keyboard(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\k", vec![file("a.pdf", 1), file("b.pdf", 1)]);
+    fs.insert_dir(r"C:\other", vec![file("a.pdf", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, fs, Arc::clone(&shell), r"C:\k");
+    wait_until(cx, &view, "load", loaded(r"C:\k"));
+
+    // What a pane command could change, to see that none did.
+    let pane_state = |view: &Entity<Explorer>, cx: &mut VisualTestContext| {
+        view.update(cx, |v, _| {
+            (
+                v.current_path().map(Path::to_path_buf),
+                v.query.clone(),
+                v.renaming.is_some(),
+                v.confirm_title().is_some(),
+                selected_names(v),
+            )
+        })
+    };
+    // Pane shortcuts that must not reach the pane while a dialog is open. Ctrl+V and Enter are
+    // left out: they are the dialogs' own keys.
+    let keys = "ctrl-l alt-d ctrl-f f5 delete shift-delete ctrl-d f2 ctrl-x ctrl-c ctrl-z ctrl-y \
+        ctrl-shift-n alt-left alt-right alt-up ctrl-h ctrl-shift-a";
+    for open in ["copy", "rename"] {
+        cx.simulate_keystrokes("home");
+        cx.run_until_parked();
+        let before = pane_state(&view, cx);
+        assert_eq!(before.4.len(), 1, "one item selected first");
+        if open == "copy" {
+            view.update_in(cx, Explorer::open_copy_by_list);
+        } else {
+            view.update_in(cx, Explorer::open_rename_by_list);
+        }
+        cx.run_until_parked();
+        let is_open = |view: &Entity<Explorer>, cx: &mut VisualTestContext| {
+            view.update(cx, |v, _| {
+                if open == "copy" {
+                    v.fork_copy_list.is_some()
+                } else {
+                    v.fork_rename_list.is_some()
+                }
+            })
+        };
+        assert!(is_open(&view, cx), "the {open} dialog should be open");
+        for key in keys.split_whitespace() {
+            cx.simulate_keystrokes(key);
+            cx.run_until_parked();
+            assert_eq!(
+                pane_state(&view, cx),
+                before,
+                "{key} did something behind the {open} dialog"
+            );
+            assert!(
+                !super::path_bar::editing_path(cx),
+                "{key} opened the path bar behind the {open} dialog"
+            );
+            assert!(
+                shell.ops().is_empty(),
+                "{key} ran a file operation behind the {open} dialog"
+            );
+            assert!(is_open(&view, cx), "{key} closed the {open} dialog");
+        }
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(!is_open(&view, cx), "Esc closes the {open} dialog");
+    }
+}

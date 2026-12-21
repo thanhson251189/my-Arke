@@ -204,6 +204,10 @@ impl Explorer {
                 .update(cx, |p, cx| p.render_quick_look(window, cx)),
             self.render_confirm(window, cx),
             self.render_conflicts(window, cx),
+            // FORK(copy-by-list)
+            self.render_copy_by_list(window, cx),
+            // FORK(rename-by-list)
+            self.render_rename_by_list(window, cx),
         ]
         .into_iter()
         .flatten()
@@ -389,7 +393,8 @@ impl Explorer {
         run: fn(&mut Self, &A, &mut Window, &mut Context<Self>),
     ) -> impl Fn(&mut Self, &A, &mut Window, &mut Context<Self>) + 'static {
         move |this, action, window, cx| {
-            if !this.confirm_dialog.is_open() {
+            // FORK(copy-by-list, rename-by-list): the fork dialogs own the keyboard too.
+            if !this.confirm_dialog.is_open() && !this.fork_dialog_open() {
                 run(this, action, window, cx);
             }
         }
@@ -435,7 +440,8 @@ impl Explorer {
             .on_action(cx.listener(Self::unless_asking(Self::copy_to_peer)))
             .on_action(cx.listener(Self::unless_asking(Self::move_to_peer)))
             .on_action(cx.listener(|this, _: &FocusOtherPane, _, cx| {
-                if this.confirm_dialog.is_open() {
+                // FORK(copy-by-list, rename-by-list): the fork dialogs own the keyboard too.
+                if this.confirm_dialog.is_open() || this.fork_dialog_open() {
                     return;
                 }
                 if this.pane.split {

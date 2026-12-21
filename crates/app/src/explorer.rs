@@ -391,6 +391,10 @@ pub(crate) fn bind_keys(cx: &mut App) {
     ops::bind_keys(cx);
     confirm::bind_keys(cx);
     conflict_dialog::bind_keys(cx);
+    // FORK(copy-by-list)
+    crate::fork::copy_by_list::dialog::bind_keys(cx);
+    // FORK(rename-by-list)
+    crate::fork::rename_by_list::dialog::bind_keys(cx);
     menu::bind_keys(cx);
 }
 
@@ -1048,7 +1052,8 @@ impl RowFold {
 
 pub(crate) struct Explorer {
     pub(crate) services: Services,
-    events_tx: flume::Sender<AppEvent>,
+    // FORK(copy-by-list): widened for `fork::copy_by_list::dialog`.
+    pub(crate) events_tx: flume::Sender<AppEvent>,
     dir_service: DirService,
     /// The search below this folder or across the PC (`search.rs` keeps it).
     pub(crate) search: search::Search,
@@ -1101,7 +1106,8 @@ pub(crate) struct Explorer {
     /// re-sort the list under it: each re-sort scrolls it back into view (#161).
     arrival_focus: Option<Arc<str>>,
     scroll: UniformListScrollHandle,
-    list_focus: FocusHandle,
+    // FORK(copy-by-list): widened for `fork::copy_by_list::dialog`.
+    pub(crate) list_focus: FocusHandle,
     /// The path bar: its text box, folder menus and autocomplete (`path_bar.rs` keeps it).
     path_bar: path_bar::PathBar,
     /// Marquee selection in progress.
@@ -1203,6 +1209,12 @@ pub(crate) struct Explorer {
     pub(crate) renders: u64,
     /// The confirmation dialog, open or fading out (`confirm.rs` keeps it).
     pub(crate) confirm_dialog: confirm::ConfirmDialog,
+    // FORK(copy-by-list)
+    /// Open "Copy by list…" dialog state for this pane, if any.
+    pub(crate) fork_copy_list: Option<crate::fork::copy_by_list::dialog::CopyByListState>,
+    // FORK(rename-by-list)
+    /// Open "Rename by list…" dialog state for this pane, if any.
+    pub(crate) fork_rename_list: Option<crate::fork::rename_by_list::dialog::RenameByListState>,
     /// Items a recycle left because they are too big for the Recycle Bin (or, off Windows, have
     /// no trash where they are), waiting to be asked about with why (the dialog needs a Window;
     /// asked during render, once no other dialog is open).
@@ -1600,6 +1612,10 @@ impl Explorer {
             #[cfg(test)]
             renders: 0,
             confirm_dialog: confirm::ConfirmDialog::new(),
+            // FORK(copy-by-list)
+            fork_copy_list: None,
+            // FORK(rename-by-list)
+            fork_rename_list: None,
             too_big_ask: None,
             redirect_ask: None,
             admin_ask: None,

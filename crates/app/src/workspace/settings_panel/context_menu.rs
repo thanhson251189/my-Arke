@@ -53,6 +53,45 @@ pub(super) fn copy_path_style(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> A
     )
 }
 
+// FORK(copy-names): switch for the "Copy name(s)" and "Copy basename(s)" menu rows.
+/// "Copy name(s)" and "Copy basename(s)" rows in the file list's context menu.
+pub(super) fn fork_copy_names(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::CopyPath,
+        t!("fork.setting_copy_names"),
+        Some(t!("fork.setting_copy_names_desc")),
+        switch("fork-copy-names", p.s.fork_copy_names, |st| {
+            st.fork_copy_names = !st.fork_copy_names;
+        }),
+    )
+}
+
+// FORK(copy-by-list): switch for the "Copy by list…" menu row.
+/// "Copy by list…" row in the context menu.
+pub(super) fn fork_copy_by_list(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Copy,
+        t!("fork.setting_copy_by_list"),
+        Some(t!("fork.setting_copy_by_list_desc")),
+        switch("fork-copy-by-list", p.s.fork_copy_by_list, |st| {
+            st.fork_copy_by_list = !st.fork_copy_by_list;
+        }),
+    )
+}
+
+// FORK(rename-by-list): switch for the "Rename by list…" menu row.
+/// "Rename by list…" row in the context menu.
+pub(super) fn fork_rename_by_list(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyElement {
+    card(
+        Icon::Rename,
+        t!("fork.setting_rename_by_list"),
+        Some(t!("fork.setting_rename_by_list_desc")),
+        switch("fork-rename-by-list", p.s.fork_rename_by_list, |st| {
+            st.fork_rename_by_list = !st.fork_rename_by_list;
+        }),
+    )
+}
+
 /// "Customize menu order": its page, where the menus are arranged by dragging (#1431).
 pub(super) fn customize(_: &Page<'_>, cx: &mut Context<SettingsPanel>) -> AnyElement {
     card(

@@ -1844,7 +1844,8 @@ impl Explorer {
     }
 
     /// Puts the selected files on the clipboard, to be moved (`cut`) or copied.
-    pub(super) fn put_on_clipboard(&mut self, cut: bool, cx: &mut Context<Self>) {
+    // FORK(copy-by-list): widened for `fork::copy_by_list::dialog`.
+    pub(crate) fn put_on_clipboard(&mut self, cut: bool, cx: &mut Context<Self>) {
         let targets = self.selected_targets();
         // Moving something out of an archive changes it.
         if targets.is_empty() || (cut && self.refused_in_archive(&targets[0].0, cx)) {
@@ -2977,6 +2978,32 @@ impl Explorer {
             return;
         }
         // Select the new names where the old ones were (nested tree rows stay in their folder).
+        let select: Vec<Arc<str>> = items
+            .iter()
+            .map(|(path, n)| {
+                let old = path.strip_prefix(dir).ok().and_then(Path::to_str);
+                arke_core::tree::join(old.and_then(arke_core::tree::parent), n)
+            })
+            .collect();
+        self.selection.select_names(select.clone());
+        let follow = OpFollowUp {
+            dest: Some(dir.to_path_buf()),
+            select,
+            ..OpFollowUp::default()
+        };
+        self.run_op(FileOp::RenameMany { items }, follow, cx);
+    }
+
+    // FORK(rename-by-list): executes a pre-validated list of renames in one undoable batch.
+    pub(crate) fn run_rename_many(
+        &mut self,
+        dir: &Path,
+        items: Vec<(PathBuf, String)>,
+        cx: &mut Context<Self>,
+    ) {
+        if items.is_empty() {
+            return;
+        }
         let select: Vec<Arc<str>> = items
             .iter()
             .map(|(path, n)| {

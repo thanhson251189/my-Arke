@@ -192,6 +192,17 @@ impl Explorer {
             C::CollapseAllGroups => self.collapse_all_groups(cx),
             C::ExpandAllGroups => self.expand_all_groups(cx),
             C::CopyPath => self.copy_paths(&targets, cx),
+            // FORK(copy-names)
+            C::CopyNames | C::CopyBasenames => crate::fork::copy_names::copy(
+                &self.services.shell,
+                &self.events_tx,
+                &targets,
+                command == C::CopyBasenames,
+            ),
+            // FORK(copy-by-list)
+            C::CopyByList => self.open_copy_by_list(window, cx),
+            // FORK(rename-by-list)
+            C::RenameByList => self.open_rename_by_list(window, cx),
             C::CopyRelativePath => self.copy_relative_paths(&targets),
             C::CopyAddress => self.copy_address(&targets),
             C::EditAddress => self.start_edit_path(window, cx),

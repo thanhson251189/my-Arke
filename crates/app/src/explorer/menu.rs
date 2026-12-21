@@ -178,6 +178,17 @@ pub(crate) enum MenuCommand {
     /// Delete's key with Shift: no Recycle Bin, after asking (Shift+Delete).
     DeleteForever,
     CopyPath,
+    // FORK(copy-names)
+    /// "Copy name(s)": the item's name with its extension.
+    CopyNames,
+    /// "Copy basename(s)": the item's name without its extension.
+    CopyBasenames,
+    // FORK(copy-by-list)
+    /// "Copy by list…": select and copy items matching a pasted list of names.
+    CopyByList,
+    // FORK(rename-by-list)
+    /// "Rename by list…": batch rename items from a pasted two-column list.
+    RenameByList,
     /// Details tree: the item's path below the folder shown (`src\ui\view.rs`).
     CopyRelativePath,
     NewFolder,
@@ -346,13 +357,18 @@ pub(crate) const fn glyph_for(command: MenuCommand) -> Option<Icon> {
         C::OpenInSplit => Icon::Split,
         C::OpenInNewWindow | C::DropShortcut | C::NewShortcut => Icon::External,
         C::Cut | C::DropMove | C::MoveToPeer => Icon::Cut,
-        C::Copy | C::CopyAddress | C::DropCopy | C::CopyToPeer | C::CopyText => Icon::Copy,
+        // FORK(copy-by-list): CopyByList uses Icon::Copy.
+        C::Copy | C::CopyAddress | C::DropCopy | C::CopyToPeer | C::CopyText | C::CopyByList => {
+            Icon::Copy
+        }
         C::Paste => Icon::Paste,
-        C::Rename | C::EditAddress => Icon::Rename,
+        // FORK(rename-by-list): RenameByList shares Icon::Rename.
+        C::Rename | C::EditAddress | C::RenameByList => Icon::Rename,
         C::Delete | C::DeleteForever | C::ClearHistory | C::DropRecycle | C::DropDelete => {
             Icon::Trash
         }
-        C::CopyPath | C::CopyRelativePath => Icon::CopyPath,
+        // FORK(copy-names): CopyNames and CopyBasenames share the CopyPath icon.
+        C::CopyPath | C::CopyRelativePath | C::CopyNames | C::CopyBasenames => Icon::CopyPath,
         C::NewFolder | C::NewFolderIn | C::MoveToNewFolder => Icon::FolderPlus,
         C::Undo => Icon::Undo,
         C::Redo => Icon::Redo,
@@ -501,7 +517,8 @@ pub(crate) struct MenuItem {
     pub(crate) enabled: bool,
     icon: Option<MenuIcon>,
     /// Arke's own icon (`icon` is the one carried by Windows menu items).
-    glyph: Option<Icon>,
+    // FORK(copy-names): widened so tests can verify fork menu items have glyphs.
+    pub(crate) glyph: Option<Icon>,
     checked: bool,
     /// Default command, drawn bold.
     bold: bool,

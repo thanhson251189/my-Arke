@@ -61,7 +61,8 @@ impl Explorer {
 
     /// Whether `path` is in an archive that can't be changed: says why on the pane then. For what
     /// would otherwise ask or start something first.
-    pub(super) fn refused_in_archive(&mut self, path: &Path, cx: &mut Context<Self>) -> bool {
+    // FORK(rename-by-list): widened for `fork::rename_by_list::dialog`.
+    pub(crate) fn refused_in_archive(&mut self, path: &Path, cx: &mut Context<Self>) -> bool {
         let Some(reason) = self.fixed_archive(path) else {
             return false;
         };

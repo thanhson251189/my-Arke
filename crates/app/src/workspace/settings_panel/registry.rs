@@ -1307,6 +1307,33 @@ pub(super) static ROWS: &[Row] = &[
     )
     .words(&["order", "separator", "hide", "reorder", "icons"])
     .holds(Holds::UserData),
+    // FORK(copy-names): switch for "Copy name(s)" and "Copy basename(s)" in the menu.
+    Row::new(
+        (P::ContextMenu, G::Menu, 9),
+        "fork-copy-names",
+        "fork.setting_copy_names",
+        context_menu::fork_copy_names,
+    )
+    .words(&["copy", "name", "basename", "extension"])
+    .holds(on_off!(fork_copy_names)),
+    // FORK(copy-by-list): switch for "Copy by list…" in the menu.
+    Row::new(
+        (P::ContextMenu, G::Menu, 10),
+        "fork-copy-by-list",
+        "fork.setting_copy_by_list",
+        context_menu::fork_copy_by_list,
+    )
+    .words(&["copy", "list", "select", "clipboard", "excel"])
+    .holds(on_off!(fork_copy_by_list)),
+    // FORK(rename-by-list): switch for "Rename by list…" in the menu.
+    Row::new(
+        (P::ContextMenu, G::Menu, 11),
+        "fork-rename-by-list",
+        "fork.setting_rename_by_list",
+        context_menu::fork_rename_by_list,
+    )
+    .words(&["rename", "list", "batch", "clipboard", "excel"])
+    .holds(on_off!(fork_rename_by_list)),
     Row::new(
         (P::ContextMenu, G::OpenWith, 10),
         "context-menu",

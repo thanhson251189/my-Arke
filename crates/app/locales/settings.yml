@@ -7374,3 +7374,102 @@ settings.search_default_arke:
   it: File di Arke
   pl: Pliki samego Arke
   uk: Власні файли Arke
+
+fork.setting_copy_names:
+  en: "Copy name(s) and basename(s)"
+  zh-TW: "複製名稱與主檔名"
+  zh-CN: "复制名称与主文件名"
+  de: "Namen und Basisnamen kopieren"
+  es: "Copiar nombre(s) y nombre base"
+  pt-BR: "Copiar nome(s) e nome base"
+  ja: "名前とベース名をコピー"
+  ru: "Копировать имена и базовые имена"
+  fr: "Copier le(s) nom(s) et le(s) nom(s) de base"
+  ko: "이름 및 기본 이름 복사"
+  th: "คัดลอกชื่อและชื่อหลัก"
+  vi: "Sao chép tên và tên không đuôi"
+  it: "Copia nomi e nomi di base"
+  pl: "Kopiuj nazwy i nazwy bazowe"
+  uk: "Копіювати імена та базові імена"
+fork.setting_copy_names_desc:
+  en: 'Show "Copy name(s)" and "Copy basename(s)" in the context menu of selected items: names with or without the extension, one per line'
+  zh-TW: "在選取項目的右鍵選單中顯示「複製名稱」與「複製主檔名」：含或不含副檔名的名稱，每行一個"
+  zh-CN: "在所选项目的右键菜单中显示“复制名称”与“复制主文件名”：带或不带扩展名的名称，每行一个"
+  de: "Zeigt „Namen kopieren“ und „Basisnamen kopieren“ im Kontextmenü ausgewählter Elemente: Namen mit oder ohne Erweiterung, einer pro Zeile"
+  es: "Muestra «Copiar nombre(s)» y «Copiar nombre base» en el menú contextual de los elementos seleccionados: nombres con o sin extensión, uno por línea"
+  pt-BR: "Mostra “Copiar nome(s)” e “Copiar nome base” no menu de contexto dos itens selecionados: nomes com ou sem a extensão, um por linha"
+  ja: "選択した項目の右クリックメニューに「名前をコピー」と「ベース名をコピー」を表示します。拡張子あり／なしの名前を 1 行ずつコピーします"
+  ru: "Показывает «Копировать имена» и «Копировать базовые имена» в контекстном меню выбранных элементов: имена с расширением или без него, по одному в строке"
+  fr: "Affiche « Copier le(s) nom(s) » et « Copier le(s) nom(s) de base » dans le menu contextuel des éléments sélectionnés : noms avec ou sans extension, un par ligne"
+  ko: "선택한 항목의 상황에 맞는 메뉴에 '이름 복사'와 '기본 이름 복사'를 표시합니다. 확장자를 포함하거나 제외한 이름을 한 줄에 하나씩 복사합니다"
+  th: 'แสดง "คัดลอกชื่อ" และ "คัดลอกชื่อหลัก" ในเมนูคลิกขวาของรายการที่เลือก: ชื่อที่มีหรือไม่มีนามสกุล บรรทัดละหนึ่งชื่อ'
+  vi: 'Hiện "Sao chép tên" và "Sao chép tên không đuôi" trong menu chuột phải của các mục đang chọn: tên có hoặc không có đuôi, mỗi tên một dòng'
+  it: "Mostra «Copia nomi» e «Copia nomi di base» nel menu contestuale degli elementi selezionati: nomi con o senza estensione, uno per riga"
+  pl: 'Pokazuje „Kopiuj nazwy” i „Kopiuj nazwy bazowe” w menu kontekstowym zaznaczonych elementów: nazwy z rozszerzeniem lub bez, po jednej w wierszu'
+  uk: "Показує «Копіювати імена» та «Копіювати базові імена» в контекстному меню вибраних елементів: імена з розширенням або без нього, по одному в рядку"
+
+fork.setting_copy_by_list:
+  en: "Copy by list"
+  zh-TW: "依清單複製"
+  zh-CN: "按列表复制"
+  de: "Nach Liste kopieren"
+  es: "Copiar por lista"
+  pt-BR: "Copiar por lista"
+  ja: "リストでコピー"
+  ru: "Копировать по списку"
+  fr: "Copier par liste"
+  ko: "목록으로 복사"
+  th: "คัดลอกตามรายการ"
+  vi: "Sao chép theo danh sách"
+  it: "Copia da elenco"
+  pl: "Kopiuj z listy"
+  uk: "Копіювати за списком"
+fork.setting_copy_by_list_desc:
+  en: 'Show "Copy by list…" in the context menu to select and copy items in the current folder matching a pasted list of names'
+  zh-TW: "在右鍵選單中顯示「依清單複製…」，從貼上的名稱清單選取並複製目前資料夾中的項目"
+  zh-CN: "在右键菜单中显示“按列表复制…”，从粘贴的名称列表选择并复制当前文件夹中的项目"
+  de: "Zeigt „Nach Liste kopieren…“ im Kontextmenü, um Elemente im aktuellen Ordner anhand einer eingefügten Namensliste auszuwählen und zu kopieren"
+  es: "Muestra «Copiar por lista…» en el menú contextual para seleccionar y copiar elementos de la carpeta actual según una lista pegada"
+  pt-BR: "Mostra “Copiar por lista…” no menu de contexto para selecionar e copiar itens da pasta atual a partir de uma lista colada"
+  ja: "右クリックメニューに「リストでコピー…」を表示し、貼り付けた名前の一覧に一致する現在のフォルダー内の項目を選択・コピーします"
+  ru: "Показывает «Копировать по списку…» в контекстном меню для выбора и копирования элементов в текущей папке по вставленному списку имён"
+  fr: "Affiche « Copier par liste… » dans le menu contextuel pour sélectionner et copier les éléments du dossier actuel correspondant à une liste collée"
+  ko: "상황에 맞는 메뉴에 '목록으로 복사…'를 표시하여 붙여넣은 이름 목록과 일치하는 현재 폴더의 항목을 선택하고 복사합니다"
+  th: 'แสดง "คัดลอกตามรายการ…" ในเมนูคลิกขวาเพื่อเลือกและคัดลอกรายการในโฟลเดอร์ปัจจุบันที่ตรงกับรายการชื่อที่วาง'
+  vi: 'Hiện "Sao chép theo danh sách…" trong menu chuột phải để chọn và sao chép các mục trong thư mục đang mở khớp với danh sách tên đã dán'
+  it: "Mostra «Copia da elenco…» nel menu contestuale per selezionare e copiare gli elementi nella cartella corrente che corrispondono a un elenco incollato"
+  pl: "Pokazuje „Kopiuj z listy…” w menu kontekstowym, aby zaznaczyć i skopiować elementy z bieżącego folderu pasujące do wklejonej listy nazw"
+  uk: "Показує «Копіювати за списком…» у контекстному меню для вибору та копіювання елементів у поточній папці за вставленим списком назв"
+
+fork.setting_rename_by_list:
+  en: "Rename by list"
+  zh-TW: "依清單重新命名"
+  zh-CN: "按列表重命名"
+  de: "Nach Liste umbenennen"
+  es: "Renombrar por lista"
+  pt-BR: "Renomear por lista"
+  ja: "リストで名前を変更"
+  ru: "Переименовать по списку"
+  fr: "Renommer par liste"
+  ko: "목록으로 이름 바꾸기"
+  th: "เปลี่ยนชื่อตามรายการ"
+  vi: "Đổi tên theo danh sách"
+  it: "Rinomina da elenco"
+  pl: "Zmień nazwy z listy"
+  uk: "Перейменувати за списком"
+fork.setting_rename_by_list_desc:
+  en: 'Show "Rename by list…" in the context menu to batch rename items in the current folder from a pasted two-column list'
+  zh-TW: "在右鍵選單中顯示「依清單重新命名…」，根據貼上的雙欄清單批次重新命名目前資料夾中的項目"
+  zh-CN: "在右键菜单中显示“按列表重命名…”，根据粘贴的两列列表批量重命名当前文件夹中的项目"
+  de: "Zeigt „Nach Liste umbenennen…“ im Kontextmenü, um Elemente im aktuellen Ordner anhand einer eingefügten zweispaltigen Liste umzubenennen"
+  es: "Muestra «Renombrar por lista…» en el menú contextual para renombrar por lotes elementos de la carpeta actual según una lista de dos columnas"
+  pt-BR: "Mostra “Renomear por lista…” no menu de contexto para renomear em lote itens da pasta atual com uma lista de duas colunas"
+  ja: "右クリックメニューに「リストで名前を変更…」を表示し、貼り付けた 2 列リストで現在のフォルダー内の項目を一括変更します"
+  ru: "Показывает «Переименовать по списку…» в контекстном меню для пакетного переименования элементов в текущей папке по списку из двух столбцов"
+  fr: "Affiche « Renommer par liste… » dans le menu contextuel pour renommer par lot les éléments du dossier actuel à partir d’une liste à deux colonnes"
+  ko: "상황에 맞는 메뉴에 '목록으로 이름 바꾸기…'를 표시하여 붙여넣은 두 열 목록으로 현재 폴더의 항목 이름을 일괄 변경합니다"
+  th: 'แสดง "เปลี่ยนชื่อตามรายการ…" ในเมนูคลิกขวาเพื่อเปลี่ยนชื่อรายการในโฟลเดอร์ปัจจุบันเป็นชุดจากรายการสองคอลัมน์ที่วาง'
+  vi: 'Hiện "Đổi tên theo danh sách…" trong menu chuột phải để đổi tên hàng loạt các mục trong thư mục đang mở từ danh sách 2 cột đã dán'
+  it: "Mostra «Rinomina da elenco…» nel menu contestuale per rinominare in blocco gli elementi nella cartella corrente da un elenco a due colonne"
+  pl: "Pokazuje „Zmień nazwy z listy…” w menu kontekstowym, aby zbiorczo zmieniać nazwy elementów w bieżącym folderze na podstawie wklejonej listy dwukolumnowej"
+  uk: "Показує «Перейменувати за списком…» у контекстному меню для пакетного перейменування елементів у поточній папці за списком із двох стовпців"

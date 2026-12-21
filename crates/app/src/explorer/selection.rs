@@ -139,7 +139,8 @@ impl Explorer {
     }
 
     /// Scrolls to item `ix` (converted to a row in grid view).
-    pub(super) fn scroll_to_index(&self, ix: usize, strategy: ScrollStrategy) {
+    // FORK(copy-by-list): widened for `fork::copy_by_list::dialog`.
+    pub(crate) fn scroll_to_index(&self, ix: usize, strategy: ScrollStrategy) {
         // The photo wall scrolls to the picture itself (`photos.rs`).
         if self.photos_active() {
             self.photo_scroll_to_index(ix, strategy);
@@ -599,6 +600,8 @@ impl Explorer {
     ) {
         let elsewhere = !self.list_focus.is_focused(window)
             || self.confirm_dialog.is_open()
+            // FORK(copy-by-list, rename-by-list): the fork dialogs own the keyboard too.
+            || self.fork_dialog_open()
             || self.similar_focused()
             || self.typeahead.is_typing(Instant::now());
         if elsewhere {
@@ -1299,7 +1302,8 @@ impl Explorer {
         // A key between the clicks and the rename: no rename (#89).
         self.press.rename_wait = None;
         // A dialog over the list owns the keyboard (#565).
-        if self.confirm_dialog.is_open() {
+        // FORK(copy-by-list, rename-by-list): the fork dialogs own the keyboard too.
+        if self.confirm_dialog.is_open() || self.fork_dialog_open() {
             return;
         }
         let ks = &event.keystroke;

@@ -96,6 +96,8 @@ mod file_icons;
 mod finish_first;
 mod folder_views;
 mod follow_settings;
+// FORK(copy-names)
+mod fork;
 mod frame_probe;
 mod fresh_redraw;
 mod global_hotkey;

@@ -449,6 +449,30 @@ const SURFACES: &[Surface] = &[
         },
         sources: &["dialog:settings-reset-dialog"],
     },
+    // FORK(copy-by-list)
+    Surface {
+        name: "copy by list",
+        kind: Kind::Dialog,
+        open: |ws, cx| {
+            let view = view_of(ws, cx);
+            view.update_in(cx, |v, window, cx| {
+                v.open_copy_by_list(window, cx);
+            });
+        },
+        sources: &["dialog:fork-copy-by-list"],
+    },
+    // FORK(rename-by-list)
+    Surface {
+        name: "rename by list",
+        kind: Kind::Dialog,
+        open: |ws, cx| {
+            let view = view_of(ws, cx);
+            view.update_in(cx, |v, window, cx| {
+                v.open_rename_by_list(window, cx);
+            });
+        },
+        sources: &["dialog:fork-rename-by-list"],
+    },
     Surface {
         name: "command palette",
         kind: Kind::Dialog,
@@ -1348,6 +1372,12 @@ keyboard_reach_tests! {
     #[cfg_attr(not(windows), ignore = "the uninstaller is Windows only")]
     remove_arke_by_keyboard => "remove Arke",
     reset_settings_by_keyboard => "reset settings",
+    // FORK(copy-by-list)
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
+    copy_by_list_by_keyboard => "copy by list",
+    // FORK(rename-by-list)
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
+    rename_by_list_by_keyboard => "rename by list",
     command_palette_by_keyboard => "command palette",
     quick_look_by_keyboard => "Quick look",
     sort_flyout_by_keyboard => "sort flyout",

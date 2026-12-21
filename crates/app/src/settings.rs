@@ -1306,6 +1306,16 @@ pub(crate) struct Settings {
     pub(crate) expand_more_options: bool,
     /// How "Copy path" writes paths: in quotes, as they are, or with forward slashes (#408 #391).
     pub(crate) copy_path_style: CopyPathStyle,
+    // FORK(copy-names): "Copy name(s)" and "Copy basename(s)" rows in the file list's context
+    // menu. On by default; off leaves the menu as upstream builds it.
+    /// Whether the context menu offers "Copy name(s)" and "Copy basename(s)".
+    pub(crate) fork_copy_names: bool,
+    // FORK(copy-by-list): "Copy by list…" dialog in the context menu.
+    /// Whether the context menu offers "Copy by list…".
+    pub(crate) fork_copy_by_list: bool,
+    // FORK(rename-by-list): "Rename by list…" dialog in the context menu.
+    /// Whether the context menu offers "Rename by list…".
+    pub(crate) fork_rename_by_list: bool,
     /// How many rows those items had when last read, by kind of target (`file`, `folder`,
     /// `background`): the main menu keeps that many empty rows for them while they are read, so
     /// it doesn't jump when they arrive.
@@ -1510,6 +1520,12 @@ impl Default for Settings {
             pin_hint_seen: false,
             expand_more_options: false,
             copy_path_style: CopyPathStyle::default(),
+            // FORK(copy-names)
+            fork_copy_names: true,
+            // FORK(copy-by-list)
+            fork_copy_by_list: true,
+            // FORK(rename-by-list)
+            fork_rename_by_list: true,
             more_options_rows: std::collections::BTreeMap::new(),
             mft_list: std::collections::BTreeMap::new(),
             shortcuts: std::collections::BTreeMap::new(),
