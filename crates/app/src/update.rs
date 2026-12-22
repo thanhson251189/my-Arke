@@ -1420,6 +1420,46 @@ pub(crate) fn checked(
     });
 }
 
+// FORK(updater): messages sent by the manual download thread so cancellation cleanup runs on the
+// UI thread only while updates are still disallowed (never racing a newer download).
+enum ManualDownloadMsg {
+    Progress(u64, u64),
+    Done(Result<PathBuf, UpdateError>),
+    Canceled(Option<PathBuf>),
+}
+
+// FORK(updater): deletes a canceled manual download's files only when updates are still disallowed,
+// so an old stalled thread cannot remove files belonging to a newer download started after
+// re-enabling.
+fn cleanup_canceled_manual_download(
+    dir: &Path,
+    exe_name: &str,
+    finished: Option<&Path>,
+    source_allowed_now: bool,
+) {
+    if source_allowed_now {
+        return;
+    }
+    if let Some(path) = finished {
+        remove_download(path);
+    }
+    let _ = std::fs::remove_file(part_path(&dir.join(exe_name)));
+}
+
+// FORK(updater): handles a canceled manual download on the UI thread, cleaning up only while
+// updates are still disallowed.
+fn finish_canceled_manual_download(exe_name: &str, finished: Option<&Path>, cx: &mut App) {
+    if crate::fork::updater::source_allowed(cx) {
+        return;
+    }
+    if let Some(dir) = updates_dir() {
+        // Never pass a swapped-in `current_exe()` to `remove_download`.
+        let finished = finished.filter(|p| p.parent() == Some(dir.as_path()));
+        cleanup_canceled_manual_download(&dir, exe_name, finished, false);
+    }
+    UpdateState::set(cx, UpdateState::Idle);
+}
+
 /// Download and swap in the new version in the background; progress and result go to
 /// [`UpdateState`].
 pub(crate) fn start_download(release: Release, cx: &mut App) {
@@ -1438,7 +1478,7 @@ pub(crate) fn start_download(release: Release, cx: &mut App) {
         cx,
         UpdateState::Downloading(release.clone(), 0, release.size),
     );
-    let (tx, rx) = flume::unbounded::<Result<(u64, u64), Result<PathBuf, UpdateError>>>();
+    let (tx, rx) = flume::unbounded::<ManualDownloadMsg>();
     let job = release.clone();
     crate::explorer::spawn_thread("update-download", move || {
         let progress_tx = tx.clone();
@@ -1449,43 +1489,51 @@ pub(crate) fn start_download(release: Release, cx: &mut App) {
             }
             if last.elapsed() >= std::time::Duration::from_millis(150) {
                 last = std::time::Instant::now();
-                let _ = progress_tx.send(Ok((done, total.unwrap_or(job.size))));
+                let _ =
+                    progress_tx.send(ManualDownloadMsg::Progress(done, total.unwrap_or(job.size)));
             }
             true
         });
         if stop_bg.load(std::sync::atomic::Ordering::Relaxed) {
-            if let Ok(path) = downloaded {
-                remove_download(&path);
-            }
-            if let Some(dir) = updates_dir() {
-                let _ = std::fs::remove_file(part_path(&dir.join(&job.exe_name)));
-            }
+            let _ = tx.send(ManualDownloadMsg::Canceled(downloaded.ok()));
             return;
         }
         let result = downloaded.and_then(|path| install(&path));
-        let _ = tx.send(Err(result));
+        let _ = tx.send(ManualDownloadMsg::Done(result));
     });
     cx.spawn(async move |cx| {
         while let Ok(message) = rx.recv_async().await {
             let done = cx.update(|cx| {
-                // FORK(updater)
-                if stop.load(std::sync::atomic::Ordering::Relaxed)
-                    || !crate::fork::updater::source_allowed(cx)
-                {
-                    UpdateState::set(cx, UpdateState::Idle);
-                    return true;
-                }
+                let allowed = crate::fork::updater::source_allowed(cx);
+                let canceled = stop.load(std::sync::atomic::Ordering::Relaxed) || !allowed;
                 match message {
-                    Ok((got, total)) => {
+                    ManualDownloadMsg::Canceled(finished) => {
+                        finish_canceled_manual_download(&release.exe_name, finished.as_deref(), cx);
+                        true
+                    }
+                    ManualDownloadMsg::Progress(got, total) => {
+                        if canceled {
+                            if !allowed {
+                                UpdateState::set(cx, UpdateState::Idle);
+                            }
+                            // Wait for `Canceled` so the `.part` handle is closed before cleanup.
+                            return false;
+                        }
                         UpdateState::set(cx, UpdateState::Downloading(release.clone(), got, total));
                         false
                     }
-                    Err(Ok(exe)) => {
-                        UpdateState::set(cx, UpdateState::Ready(release.clone(), exe));
-                        true
-                    }
-                    Err(Err(e)) => {
-                        UpdateState::set(cx, UpdateState::Failed(e.to_string()));
+                    ManualDownloadMsg::Done(result) => {
+                        if canceled {
+                            let finished = result.as_ref().ok().map(PathBuf::as_path);
+                            finish_canceled_manual_download(&release.exe_name, finished, cx);
+                            return true;
+                        }
+                        match result {
+                            Ok(exe) => {
+                                UpdateState::set(cx, UpdateState::Ready(release.clone(), exe));
+                            }
+                            Err(e) => UpdateState::set(cx, UpdateState::Failed(e.to_string())),
+                        }
                         true
                     }
                 }
@@ -2977,5 +3025,31 @@ mod tests {
         assert!(!setup_install_at(&exe));
         std::fs::write(dir.join(SETUP_UNINSTALLER), b"").unwrap();
         assert!(setup_install_at(&exe));
+    }
+
+    // FORK(updater)
+    #[test]
+    fn fork_canceled_manual_download_cleanup_only_deletes_while_disabled() {
+        let tmp_dir = tempfile::tempdir().unwrap();
+        let dir = tmp_dir.path();
+        let name = "arke-0.14.1-my.4.exe";
+        let exe = dir.join(name);
+        let sig = signature_path(&exe);
+        let part = part_path(&exe);
+        std::fs::write(&exe, b"bin").unwrap();
+        std::fs::write(&sig, b"sig").unwrap();
+        std::fs::write(&part, b"part").unwrap();
+
+        // Updates were re-enabled: stale cancellation must keep all files intact.
+        cleanup_canceled_manual_download(dir, name, Some(&exe), true);
+        assert!(exe.exists());
+        assert!(sig.exists());
+        assert!(part.exists());
+
+        // Updates are still disabled: all three files are removed.
+        cleanup_canceled_manual_download(dir, name, Some(&exe), false);
+        assert!(!exe.exists());
+        assert!(!sig.exists());
+        assert!(!part.exists());
     }
 }

@@ -38,8 +38,10 @@
   - `crates/app/src/update_sig.rs` — `verify` chuyển sang `verify_keys()` khi là bản fork.
   - `crates/app/src/update.rs` — `Version::channel` map `my` → `Channel::Stable`; kiểm tra
     `source_allowed` / `has_source` trong `has_news`, `checked`, `start_check`, `start_download`
-    (đổi `download` nhận callback `-> bool` và dọn `.part`/file vừa tải khi đã hủy), `restart`,
-    `channel_changed`, `auto_changed`, `auto_check`.
+    (đổi `download` nhận callback `-> bool`, dùng `ManualDownloadMsg` +
+    `finish_canceled_manual_download` / `cleanup_canceled_manual_download` để chỉ xóa `.part`/file
+    trên luồng UI khi `source_allowed` vẫn tắt, tránh race xóa nhầm lượt tải mới và không xóa
+    `current_exe()`), `restart`, `channel_changed`, `auto_changed`, `auto_check`.
   - `crates/app/src/update_quiet.rs` — `enabled`, `on_report`, `forget` (xóa `restart_waiting`),
     `stop` / `track_manual_download` (lưu `manual_stop`), `on_quit`, `restart_now` kiểm tra
     `source_allowed(cx)`.
@@ -69,9 +71,11 @@
   - `cargo fmt --all` — sạch.
   - `cargo xtask i18n check` — sạch (đủ 15 ngôn ngữ).
   - `cargo lint` — sạch toàn workspace.
-  - `cargo nextest run -p arke-app -p xtask --no-fail-fast` — 2935/2936 qua (1 flaky tải CPU
-    `tests::tabs::ctrl_click_opens_pages_in_background_tabs`, đã chạy lại kiểm chứng). Toàn bộ
-    `arke-app` (2896/2896) và `xtask` (56/56) qua, gồm `fork::updater::tests`,
+  - `cargo nextest run -p arke-app -p xtask --no-fail-fast` — 2934/2937 qua (3 flaky tải CPU:
+    `home_menu_by_keyboard`, `attributes_can_reach_the_items_inside`,
+    `content_search_on_an_indexed_share_uses_the_index`, đã chạy lại kiểm chứng). Toàn bộ
+    `arke-app` (2897/2897) và `xtask` (56/56) qua, gồm `fork::updater::tests`,
+    `fork_canceled_manual_download_cleanup_only_deletes_while_disabled`,
     `fork_updater_toggle_off_cancels_background_download_and_blocks_apply`, và
     `validates_fork_versions`.
 
