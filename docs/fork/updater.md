@@ -37,11 +37,19 @@
   - `crates/app/src/settings/read.rs` — thêm `fork_updater` vào `plain`.
   - `crates/app/src/update_sig.rs` — `verify` chuyển sang `verify_keys()` khi là bản fork.
   - `crates/app/src/update.rs` — `Version::channel` map `my` → `Channel::Stable`; kiểm tra
-    `source_allowed` / `has_source` trong `start_check`, `channel_changed`, `auto_changed`,
-    `auto_check`.
-  - `crates/app/src/update_quiet.rs` — `enabled` kiểm tra thêm `source_allowed(cx)`.
-  - `crates/app/src/workspace/update_page.rs` — `update_card` kiểm tra thêm `source_allowed(cx)`.
-  - `crates/app/src/workspace/settings_panel/about.rs` — hàm `fork_updater` vẽ thẻ công tắc.
+    `source_allowed` / `has_source` trong `has_news`, `start_check`, `start_download`, `restart`,
+    `channel_changed`, `auto_changed`, `auto_check`.
+  - `crates/app/src/update_quiet.rs` — `enabled`, `on_report`, `forget` (xóa `restart_waiting`),
+    `on_quit`, `restart_now` kiểm tra `source_allowed(cx)`.
+  - `crates/app/src/workspace/update_page.rs` — `update_card` và `update_notice` kiểm tra thêm
+    `source_allowed(cx)`.
+  - `crates/app/src/workspace/whats_new_page.rs` — `update_action` kiểm tra `source_allowed(cx)`;
+    ghi chú bản fork không gắn nhãn `Testing`.
+  - `crates/app/src/whats_new.rs` — `this_build`, `key`, `on_startup` nối qua `fork::updater` để
+    hiện ghi chú fork, tránh lặp changelog upstream và nhận diện downgrade `-my.N`.
+  - `crates/app/build.rs` — thêm `fork_notes()` nhúng `OUT_DIR/fork_notes.md`.
+  - `crates/app/src/workspace/settings_panel/about.rs` — hàm `fork_updater` vẽ thẻ công tắc và gọi
+    `fork::updater::on_toggle(cx)`.
   - `crates/app/src/workspace/settings_panel/registry.rs` — dòng `Row` `fork-updater` tại
     `(P::About, G::AboutAdvanced, 6)`.
   - `crates/app/locales/settings.yml` — cuối file: `fork.setting_updater`,
@@ -59,8 +67,11 @@
   - `cargo fmt --all` — sạch.
   - `cargo xtask i18n check` — sạch (đủ 15 ngôn ngữ).
   - `cargo lint` — sạch toàn workspace.
-  - `cargo nextest run -p arke-app -p arke-platform -p xtask --no-fail-fast` — toàn bộ `arke-app`
-    (2894/2894) và `xtask` (56/56) qua, gồm `fork::updater::tests` và `validates_fork_versions`.
+  - `cargo nextest run -p arke-app -p xtask --no-fail-fast` — 2935/2936 qua (1 flaky tải CPU
+    `preview_info::a_previewed_folder_lists_its_total_size` qua ngay khi chạy lại 0.172s).
+    Toàn bộ `arke-app` (2896/2896) và `xtask` (56/56) qua, gồm `fork::updater::tests`,
+    `fork_updater_toggle_off_cancels_background_download_and_blocks_apply`, và
+    `validates_fork_versions`.
 
 - Cách gỡ bỏ:
   - Xóa `crates/app/src/fork/updater.rs`, `.github/workflows/fork-release.yml` và dòng

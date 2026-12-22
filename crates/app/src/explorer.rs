@@ -1336,6 +1336,8 @@ pub(crate) struct DisplayPrefs {
     pub(crate) search_in_path: bool,
     /// The pane bar as arranged (`layout.rs`), worked out when the settings change.
     pub(crate) bar: crate::layout::Bar,
+    // FORK(branding)
+    pub(crate) fork_branding: bool,
 }
 
 impl DisplayPrefs {
@@ -1355,6 +1357,8 @@ impl DisplayPrefs {
             preview_pane: settings.preview_pane,
             search_in_path: top_bar::tabs_in_title_bar_of(settings),
             bar: crate::layout::Bar::of(settings),
+            // FORK(branding)
+            fork_branding: settings.fork_branding,
         }
     }
 }
@@ -1736,6 +1740,11 @@ impl Explorer {
         let bar = crate::layout::Bar::of(&settings);
         if self.display.bar != bar {
             self.display.bar = bar;
+            cx.notify();
+        }
+        // FORK(branding)
+        if self.display.fork_branding != settings.fork_branding {
+            self.display.fork_branding = settings.fork_branding;
             cx.notify();
         }
         self.display.show_extensions = settings.show_extensions;

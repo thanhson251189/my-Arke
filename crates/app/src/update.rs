@@ -1347,6 +1347,8 @@ impl UpdateState {
             Self::get(cx),
             Self::Available(_) | Self::Downloading(..) | Self::Ready(..) | Self::Canceled(..)
         ) && !crate::update_quiet::hidden(cx)
+            // FORK(updater)
+            && crate::fork::updater::source_allowed(cx)
     }
 }
 
@@ -1417,6 +1419,11 @@ pub(crate) fn checked(
 /// Download and swap in the new version in the background; progress and result go to
 /// [`UpdateState`].
 pub(crate) fn start_download(release: Release, cx: &mut App) {
+    // FORK(updater)
+    if !crate::fork::updater::source_allowed(cx) {
+        UpdateState::set(cx, UpdateState::Idle);
+        return;
+    }
     // Chosen by hand: a background download or its next try stops.
     crate::update_quiet::stop(cx);
     UpdateState::set(
@@ -1439,18 +1446,25 @@ pub(crate) fn start_download(release: Release, cx: &mut App) {
     });
     cx.spawn(async move |cx| {
         while let Ok(message) = rx.recv_async().await {
-            let done = cx.update(|cx| match message {
-                Ok((got, total)) => {
-                    UpdateState::set(cx, UpdateState::Downloading(release.clone(), got, total));
-                    false
+            let done = cx.update(|cx| {
+                // FORK(updater)
+                if !crate::fork::updater::source_allowed(cx) {
+                    UpdateState::set(cx, UpdateState::Idle);
+                    return true;
                 }
-                Err(Ok(exe)) => {
-                    UpdateState::set(cx, UpdateState::Ready(release.clone(), exe));
-                    true
-                }
-                Err(Err(e)) => {
-                    UpdateState::set(cx, UpdateState::Failed(e.to_string()));
-                    true
+                match message {
+                    Ok((got, total)) => {
+                        UpdateState::set(cx, UpdateState::Downloading(release.clone(), got, total));
+                        false
+                    }
+                    Err(Ok(exe)) => {
+                        UpdateState::set(cx, UpdateState::Ready(release.clone(), exe));
+                        true
+                    }
+                    Err(Err(e)) => {
+                        UpdateState::set(cx, UpdateState::Failed(e.to_string()));
+                        true
+                    }
                 }
             });
             if done {
@@ -1465,6 +1479,10 @@ pub(crate) fn start_download(release: Release, cx: &mut App) {
 /// An installer is handled by [`run_setup`], a background download by `update_quiet.rs`. Waits
 /// for the running file operations.
 pub(crate) fn restart(exe: &Path, cx: &mut App) {
+    // FORK(updater)
+    if !crate::fork::updater::source_allowed(cx) {
+        return;
+    }
     if crate::update_quiet::owns(exe, cx) {
         crate::update_quiet::restart_now(cx);
         return;

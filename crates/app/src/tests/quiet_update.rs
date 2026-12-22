@@ -959,3 +959,69 @@ fn with_automatic_updates_off_the_card_offers_the_download(cx: &mut TestAppConte
     assert!(buttons.contains(&t!("update.install").into_owned()));
     assert!(buttons.contains(&t!("update.notes").into_owned()));
 }
+
+/// FORK(updater): turning off `fork_updater` stops background downloads, hides news/badges,
+/// blocks restart/quit apply (including manually downloaded installers), and turning it back on
+/// checks again immediately.
+#[gpui::test]
+fn fork_updater_toggle_off_cancels_background_download_and_blocks_apply(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let (_ws, cx) = setup_workspace(cx, fs, r"C:\o");
+    let host = fake_host(cx);
+
+    // In-flight background download: turning the switch off cancels it and clears state.
+    check_finds(cx, "0.14.1-my.4");
+    let stop_flag = Arc::clone(
+        &host
+            .downloads
+            .lock()
+            .last()
+            .expect("background download started")
+            .stop,
+    );
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.fork_updater = false, cx));
+        crate::fork::updater::on_toggle(cx);
+    });
+    cx.run_until_parked();
+    assert!(stop_flag.load(Ordering::Relaxed), "stop flag must be set");
+    assert_eq!(state(cx), UpdateState::Idle);
+    assert!(!cx.update(|_, cx| UpdateState::has_news(cx)));
+    assert!(!drawn(cx, "update-badge-restart"));
+
+    // Late report from the cancelled download must not transition back to Ready.
+    host.report(Report::Done(Ok(downloaded("0.14.1-my.4"))));
+    cx.run_until_parked();
+    assert_eq!(state(cx), UpdateState::Idle);
+
+    // Turning it back on starts a fresh check immediately.
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.fork_updater = true, cx));
+        crate::fork::updater::on_toggle(cx);
+    });
+    wait_for_check(&host);
+    cx.run_until_parked();
+    assert!(!host.checks.lock().is_empty(), "should re-check on enable");
+
+    // Ready background update: turning off discards it and blocks restart/quit apply.
+    let file = download_ready(&host, cx, "0.14.1-my.5");
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.fork_updater = false, cx));
+        crate::fork::updater::on_toggle(cx);
+    });
+    cx.run_until_parked();
+    assert!(host.discarded.lock().contains(&file));
+    cx.update(|_, cx| update_quiet::restart_now(cx));
+    quit_as(cx, Some(QuitReason::User));
+    assert!(host.applied().is_empty());
+
+    // Manually downloaded installer: turning off blocks applying it on quit and hides news.
+    let setup = PathBuf::from(r"C:\fake\updates\arke-0.14.1-my.6-setup.exe");
+    cx.update(|_, cx| {
+        UpdateState::set_for_test(cx, UpdateState::Ready(release("0.14.1-my.6"), setup));
+    });
+    assert!(!cx.update(|_, cx| UpdateState::has_news(cx)));
+    quit_as(cx, Some(QuitReason::User));
+    assert!(host.applied().is_empty());
+}

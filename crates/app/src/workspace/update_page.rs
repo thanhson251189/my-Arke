@@ -667,6 +667,8 @@ pub(super) fn update_notice(cx: &mut Context<Workspace>) -> Option<AnyElement> {
     if update::package_manager().is_some()
         || crate::update_quiet::hidden(cx)
         || crate::update_quiet::ready_quietly(cx)
+        // FORK(updater)
+        || !crate::fork::updater::source_allowed(cx)
     {
         return None;
     }

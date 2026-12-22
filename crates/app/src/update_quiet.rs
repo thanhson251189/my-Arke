@@ -332,6 +332,13 @@ fn start(release: Release, retry: bool, cx: &mut App) {
 
 /// Handles one report of the download `stop` belongs to; `true` once it is over.
 fn on_report(release: &Release, stop: &Arc<AtomicBool>, report: Report, cx: &mut App) -> bool {
+    // FORK(updater)
+    if !crate::fork::updater::source_allowed(cx) {
+        stop.store(true, Ordering::Relaxed);
+        self::stop(cx);
+        UpdateState::set(cx, UpdateState::Idle);
+        return true;
+    }
     let host = host(cx);
     let q = state(cx);
     // Replaced by a newer one, or stopped: its reports no longer count. A finished file it left
@@ -458,6 +465,8 @@ pub(crate) fn stop(cx: &mut App) {
 /// The check says there's nothing newer (the release was taken back): the waiting download goes.
 pub(crate) fn forget(cx: &mut App) {
     stop(cx);
+    // FORK(updater)
+    state(cx).restart_waiting = false;
     let host = host(cx);
     if let Some((_, file)) = state(cx).ready.take() {
         host.discard(&file);
@@ -615,6 +624,10 @@ pub(crate) fn on_quit(cx: &mut App) {
     let Some(file) = to_apply(cx) else {
         return;
     };
+    // FORK(updater)
+    if !crate::fork::updater::source_allowed(cx) {
+        return;
+    }
     if owns(&file, cx) && !enabled(cx) {
         return;
     }
@@ -644,6 +657,10 @@ pub(crate) fn on_quit(cx: &mut App) {
 /// "Restart now" for a background download: puts it in place and starts it with the tabs that
 /// were open. While file operations run it waits for them.
 pub(crate) fn restart_now(cx: &mut App) {
+    // FORK(updater)
+    if !crate::fork::updater::source_allowed(cx) {
+        return;
+    }
     restart_when_done(apply_with_window, cx);
 }
 

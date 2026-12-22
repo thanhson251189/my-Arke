@@ -94,6 +94,62 @@ fn pack_documents(root: &Path) {
     }
 }
 
+/// FORK(updater): embeds release notes for fork builds (`X.Y.Z-my.N`) so What's new can show
+/// them after updating between fork releases.
+fn fork_notes(root: &Path) {
+    println!("cargo:rerun-if-env-changed=ARKE_FORK_NOTES_FILE");
+    let changes = root.join("MY_CHANGES.md");
+    println!("cargo:rerun-if-changed={}", changes.display());
+    let text = std::env::var("ARKE_FORK_NOTES_FILE")
+        .ok()
+        .filter(|p| !p.trim().is_empty())
+        .and_then(|p| std::fs::read_to_string(p.trim()).ok())
+        .unwrap_or_else(|| {
+            let md = std::fs::read_to_string(&changes).unwrap_or_default();
+            let mut in_features = false;
+            let mut saw_sep = false;
+            let mut items = Vec::new();
+            for line in md.lines() {
+                let trimmed = line.trim();
+                if trimmed == "## Tính năng" {
+                    in_features = true;
+                    continue;
+                }
+                if !in_features {
+                    continue;
+                }
+                if trimmed.starts_with("## ") {
+                    break;
+                }
+                if !trimmed.starts_with('|') {
+                    if saw_sep && !trimmed.is_empty() {
+                        break;
+                    }
+                    continue;
+                }
+                if trimmed.contains("---") {
+                    saw_sep = true;
+                    continue;
+                }
+                if saw_sep && let Some(first) = trimmed.trim_start_matches('|').split('|').next() {
+                    let item = first.trim();
+                    if !item.is_empty() {
+                        items.push(format!("- {item}"));
+                    }
+                }
+            }
+            if items.is_empty() {
+                "### Features\n\n- My Arke fork enhancements\n".to_owned()
+            } else {
+                format!("### Features\n\n{}\n", items.join("\n"))
+            }
+        });
+    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap_or_default()).join("fork_notes.md");
+    if let Err(e) = std::fs::write(&out, text) {
+        panic!("writing {}: {e}", out.display());
+    }
+}
+
 /// The interface texts of `locales/*.yml` for `texts.rs`: `keys.z` with every key, and for each
 /// language a file with its texts in the same order (U+0001 for one it doesn't have), listed in
 /// `languages.rs`. NUL separates them.
@@ -331,6 +387,8 @@ fn main() {
     pending_changesets(&manifest, &channel);
     whats_new_media(&manifest, &channel);
     pack_documents(&manifest.join("../.."));
+    // FORK(updater)
+    fork_notes(&manifest.join("../.."));
     pack_interface_texts(&manifest);
     delay_load();
 

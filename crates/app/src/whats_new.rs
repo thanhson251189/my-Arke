@@ -142,6 +142,8 @@ pub(crate) fn releases(lang: &str) -> Vec<Release> {
 /// This build's own changes when it is an RC or nightly (`None` for stable and dev builds).
 pub(crate) fn this_build(lang: &str) -> Option<Release> {
     pending_release(PENDING, build_info::VERSION, lang)
+        // FORK(updater): fork builds (`X.Y.Z-my.N`) show their own notes in What's new.
+        .or_else(|| crate::fork::updater::this_build_notes(build_info::VERSION))
 }
 
 fn pending_release(pending: &str, version: &str, lang: &str) -> Option<Release> {
@@ -233,7 +235,8 @@ pub(crate) fn plain(text: &str) -> String {
 
 /// Orders versions: by number, and a prerelease before its stable release.
 fn key(version: &str) -> Option<((u64, u64, u64), bool)> {
-    notes::triple(version)
+    // FORK(updater)
+    crate::fork::updater::whats_new_key(version)
 }
 
 /// Released versions after `seen` up to `current`, newest first. Without `seen` (the version
@@ -368,10 +371,14 @@ pub(crate) fn on_startup(
     if seen == Some(current) {
         return Startup::Nothing;
     }
+    // FORK(updater)
     let downgrade = seen
-        .and_then(key)
-        .zip(key(current))
-        .is_some_and(|(seen, now)| now < seen);
+        .and_then(|s| crate::fork::updater::is_fork_downgrade(s, current))
+        .unwrap_or_else(|| {
+            seen.and_then(key)
+                .zip(key(current))
+                .is_some_and(|(seen, now)| now < seen)
+        });
     if first_run || downgrade || channel == Channel::Nightly || !auto {
         Startup::Record
     } else {

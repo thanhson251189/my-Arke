@@ -90,7 +90,7 @@ impl Explorer {
                 .unwrap_or_else(|| tab_title_for(p))
                 .into(),
             // FORK(branding)
-            None => crate::fork::branding::FORK_APP_NAME.into(),
+            None => crate::fork::branding::name_for(self.display.fork_branding).into(),
         }
     }
 

@@ -29,7 +29,10 @@
   - `crates/app/src/settings/read.rs` — thêm `fork_branding` vào `plain`.
   - `crates/app/src/app_windows.rs` — `title` khi mở cửa sổ gọi `fork::branding::app_name(cx)`.
   - `crates/app/src/workspace/pages.rs` — `window_title` gọi `fork::branding::window_title_for`.
-  - `crates/app/src/explorer/navigation.rs` — `folder_title` fallback dùng `FORK_APP_NAME`.
+  - `crates/app/src/explorer.rs` — field `DisplayPrefs::fork_branding` và đồng bộ trong
+    `on_settings_changed`.
+  - `crates/app/src/explorer/navigation.rs` — `folder_title` fallback dùng
+    `fork::branding::name_for(self.display.fork_branding)`.
   - `crates/app/src/workspace/settings_panel/about.rs` — `about_header` hiển thị `app_name(cx)` kèm
     `.id("about-app-name").a11y(gpui::Role::Heading, name)`; hàm `fork_branding` vẽ thẻ công tắc.
   - `crates/app/src/workspace/settings_panel/registry.rs` — dòng `Row` `fork-branding` tại

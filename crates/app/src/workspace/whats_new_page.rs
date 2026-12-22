@@ -147,11 +147,19 @@ impl WhatsNewPage {
                 versions.extend(released(whats_new::since(&all, None, &version)));
             }
             Mode::Updated { seen } => {
-                versions.extend(whats_new::this_build(lang).map(|r| (r, true)));
+                // FORK(updater): fork releases ship on Stable, not as "Testing" prereleases.
+                versions.extend(whats_new::this_build(lang).map(|r| {
+                    let testing = !crate::fork::updater::is_fork_version(&r.version);
+                    (r, testing)
+                }));
                 versions.extend(released(whats_new::since(&all, seen.as_deref(), &version)));
             }
             Mode::Browse => {
-                versions.extend(whats_new::this_build(lang).map(|r| (r, true)));
+                // FORK(updater)
+                versions.extend(whats_new::this_build(lang).map(|r| {
+                    let testing = !crate::fork::updater::is_fork_version(&r.version);
+                    (r, testing)
+                }));
                 versions.extend(released(all));
             }
         }
@@ -294,6 +302,10 @@ impl WhatsNewPage {
 
     /// Download, progress or restart for an update that isn't installed yet.
     fn update_action(&self, cx: &App) -> Option<AnyElement> {
+        // FORK(updater)
+        if !crate::fork::updater::source_allowed(cx) {
+            return None;
+        }
         let Mode::Available(release) = &self.mode else {
             return None;
         };

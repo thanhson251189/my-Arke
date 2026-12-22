@@ -171,9 +171,13 @@ pub(super) fn fork_updater(p: &Page<'_>, _: &mut Context<SettingsPanel>) -> AnyE
         Icon::Update,
         t!("fork.setting_updater"),
         Some(t!("fork.setting_updater_desc")),
-        switch("fork-updater", p.s.fork_updater, |st| {
-            st.fork_updater = !st.fork_updater;
-        }),
+        crate::components::Switch::new("fork-updater", p.s.fork_updater)
+            .key_stop()
+            .on_toggle(|_, _, cx| {
+                set(cx, |st| st.fork_updater = !st.fork_updater);
+                crate::fork::updater::on_toggle(cx);
+            })
+            .into_any_element(),
     )
 }
 

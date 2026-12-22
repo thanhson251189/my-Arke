@@ -97,7 +97,8 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | branding | `crates/app/src/settings/read.rs` | thêm `fork_branding` vào danh sách `plain` |
 | branding | `crates/app/src/app_windows.rs` | `title` khi mở cửa sổ gọi `fork::branding::app_name(cx)` |
 | branding | `crates/app/src/workspace/pages.rs` | `window_title` gọi `fork::branding::window_title_for` |
-| branding | `crates/app/src/explorer/navigation.rs` | `folder_title` fallback dùng `FORK_APP_NAME` |
+| branding | `crates/app/src/explorer.rs` | field `DisplayPrefs::fork_branding` (khởi tạo từ `settings.fork_branding` và cập nhật trong `on_settings_changed`) |
+| branding | `crates/app/src/explorer/navigation.rs` | `folder_title` fallback dùng `fork::branding::name_for(self.display.fork_branding)` |
 | branding | `crates/app/src/workspace/settings_panel/about.rs` | `about_header` hiển thị `app_name(cx)` với `.id("about-app-name").a11y(gpui::Role::Heading, name)`; thêm hàm `fork_branding` |
 | branding | `crates/app/src/workspace/settings_panel/registry.rs` | dòng `Row` mới `(P::About, G::AboutAdvanced, 5)`, key `fork-branding`, `on_off!(fork_branding)` |
 | branding | `crates/app/locales/settings.yml` | cuối file: `fork.setting_branding`, `fork.setting_branding_desc` (đủ 15 ngôn ngữ) |
@@ -113,10 +114,13 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | updater | `crates/app/src/settings.rs` | field `Settings::fork_updater` (mặc định `true`) trong struct và `impl Default` |
 | updater | `crates/app/src/settings/read.rs` | thêm `fork_updater` vào danh sách `plain` |
 | updater | `crates/app/src/update_sig.rs` | `verify` dùng `fork::updater::verify_keys()` khi là bản fork |
-| updater | `crates/app/src/update.rs` | `Version::channel` coi `my` là `Channel::Stable`; kiểm tra `source_allowed`/`has_source` trong `start_check`, `channel_changed`, `auto_changed`, `auto_check` |
-| updater | `crates/app/src/update_quiet.rs` | `enabled` kiểm tra thêm `source_allowed(cx)` |
-| updater | `crates/app/src/workspace/update_page.rs` | `update_card` kiểm tra thêm `source_allowed(cx)` |
-| updater | `crates/app/src/workspace/settings_panel/about.rs` | thêm hàm `fork_updater` |
+| updater | `crates/app/src/update.rs` | `Version::channel` coi `my` là `Channel::Stable`; `has_news`, `start_download`, `restart`, `start_check`, `channel_changed`, `auto_changed`, `auto_check` kiểm tra `source_allowed`/`has_source` |
+| updater | `crates/app/src/update_quiet.rs` | `enabled`, `on_report`, `forget` (xóa `restart_waiting`), `on_quit`, `restart_now` kiểm tra `source_allowed` |
+| updater | `crates/app/src/workspace/update_page.rs` | `update_card` và `update_notice` kiểm tra thêm `source_allowed(cx)` |
+| updater | `crates/app/src/workspace/whats_new_page.rs` | `update_action` kiểm tra `source_allowed(cx)`; ghi chú bản fork không gắn nhãn `Testing` |
+| updater | `crates/app/src/whats_new.rs` | `this_build`, `key`, `on_startup` nối qua `fork::updater` để hiện ghi chú fork, tránh lặp changelog upstream và nhận diện downgrade `-my.N` |
+| updater | `crates/app/build.rs` | thêm `fork_notes()` nhúng `fork_notes.md` từ `ARKE_FORK_NOTES_FILE` hoặc `MY_CHANGES.md` |
+| updater | `crates/app/src/workspace/settings_panel/about.rs` | hàm `fork_updater` gọi `fork::updater::on_toggle(cx)` khi bật/tắt |
 | updater | `crates/app/src/workspace/settings_panel/registry.rs` | dòng `Row` mới `(P::About, G::AboutAdvanced, 6)`, key `fork-updater`, `on_off!(fork_updater)` |
 | updater | `crates/app/locales/settings.yml` | cuối file: `fork.setting_updater`, `fork.setting_updater_desc` (đủ 15 ngôn ngữ) |
 | branding, updater | `tools/xtask/src/main.rs` | `ARKE_RELEASES_REPO` override; kênh `fork`, `validate_fork_version`, `fork_release_notes`, `fork_app_name`, `update_keys_file` (`ARKE_FORK_RELEASE=1`), `fork-keygen`, tham số Inno Setup `/DAppName`/`/DAppRepo`, 2 unit test |

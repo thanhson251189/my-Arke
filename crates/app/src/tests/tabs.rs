@@ -3389,6 +3389,22 @@ fn fork_branding_toggle_switches_window_title_and_about_header(cx: &mut TestAppC
             .any(|n| n.label() == "Arke"),
         "About header should switch back to Arke"
     );
+
+    // Folder title fallback (when no folder is loaded) must also follow `fork_branding`.
+    view.update(cx, |v, _| v.model = None);
+    assert_eq!(
+        view.read_with(cx, |v, _| v.folder_title().to_string()),
+        "Arke"
+    );
+    cx.update(|_, cx| {
+        crate::settings::SettingsStore::global(cx)
+            .update(cx, |s, cx| s.update(|st| st.fork_branding = true, cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        view.read_with(cx, |v, _| v.folder_title().to_string()),
+        "My Arke"
+    );
 }
 
 // --- History menus that go stale, the timeline, pinned tabs (#152) ---

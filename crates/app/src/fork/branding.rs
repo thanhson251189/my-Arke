@@ -22,7 +22,7 @@ pub(crate) fn app_name(cx: &gpui::App) -> &'static str {
     name_for(enabled(cx))
 }
 
-fn name_for(fork_on: bool) -> &'static str {
+pub(crate) fn name_for(fork_on: bool) -> &'static str {
     if fork_on {
         FORK_APP_NAME
     } else {
