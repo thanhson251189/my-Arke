@@ -8,10 +8,13 @@
   chính fork `thanhson251189/my-Arke` thay vì repo gốc.
 
 - Cách chạy:
-  - Release workflow `.github/workflows/fork-release.yml` chạy khi đẩy tag `v*-my.*` (ví dụ
-    `v0.14.1-my.3`): chạy test + `sign-check` + `i18n check` → build `x64` và `arm64` kèm bộ cài
-    Inno Setup → ký toàn bộ file bằng `MINISIGN_SECRET_KEY` (lưu trong GitHub Secrets) và đăng lên
+  - Release workflow `.github/workflows/fork-release.yml` chạy song song `test` (`arke-app`,
+    `arke-platform`, `xtask` + `sign-check` + `i18n check`) và `build` (mặc định chỉ `x64`, có tùy
+    chọn `include_arm64: true`) → `publish` ký toàn bộ file bằng `MINISIGN_SECRET_KEY` và đăng lên
     GitHub Releases với `ARKE_RELEASES_REPO=thanhson251189/my-Arke`.
+    - Khuyên dùng `workflow_dispatch` trên nhánh `my-app` để tái sử dụng `rust-cache` giữa các lần
+      phát hành; job `publish` tự tạo tag `v<version>` trỏ đúng commit `my-app`. Vẫn hỗ trợ đẩy tag
+      `v*-my.*` trực tiếp.
   - Runtime: `fork::updater` nhận diện bản build của fork qua `build_info::RELEASES_REPO == FORK_REPO`.
     Khi đúng bản fork:
     - `update_sig::verify` dùng khóa công khai `FORK_PUBLIC_KEY` thay vì khóa gốc của Arke.
@@ -60,8 +63,9 @@
     `fork.setting_updater_desc` (đủ 15 ngôn ngữ).
   - `tools/xtask/src/main.rs` — đọc `ARKE_RELEASES_REPO` trước `release.toml`; thêm kênh `fork`,
     `validate_fork_version`, `fork_release_notes`, `fork_app_name`, `update_keys_file` (đọc
-    `crates/app/src/fork/updater.rs` khi `ARKE_FORK_RELEASE=1`), lệnh `fork-keygen`, truyền
-    `/DAppName` và `/DAppRepo` vào Inno Setup, thêm 2 unit test.
+    `crates/app/src/fork/updater.rs` khi `ARKE_FORK_RELEASE=1`), lệnh `fork-keygen`, bảng tải
+    `download_table_for` bỏ cột ARM64 khi phát hành chỉ x64, truyền `/DAppName` và `/DAppRepo` vào
+    Inno Setup, thêm 3 unit test.
   - `installer/arke.iss` — mặc định `AppRepo = "thanhson251189/my-Arke"`.
   - `.github/workflows/release.yml` — `tags: ["v*", "!v*-my.*"]`.
 

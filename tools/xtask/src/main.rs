@@ -1029,18 +1029,31 @@ fn release_page(repo: &str, version: &str, packaged: &[PathBuf], notes: &str) ->
     let linux = packaged
         .iter()
         .any(|f| f.to_string_lossy().ends_with(LINUX_FILES[0]));
-    format!("{}\n\n{notes}", download_table(repo, version, linux))
+    // FORK(updater): omit the ARM64 column when publishing an x64-only fork release.
+    let has_arm64 = packaged
+        .iter()
+        .any(|f| f.to_string_lossy().contains("-arm64"));
+    let arches = if has_arm64 { &ARCHES[..] } else { &ARCHES[..1] };
+    format!(
+        "{}\n\n{notes}",
+        download_table_for(repo, version, arches, linux)
+    )
 }
 
 /// The table that opens the release page: the installer and the portable exe for each
 /// architecture, linked to this release's files (`repo` is `owner/name`); with `linux`, a row
 /// with the Linux tarball and packages too (x86_64 under x64, aarch64 under ARM64).
+#[cfg(test)]
 fn download_table(repo: &str, version: &str, linux: bool) -> String {
+    download_table_for(repo, version, &ARCHES, linux)
+}
+
+fn download_table_for(repo: &str, version: &str, arches: &[Arch], linux: bool) -> String {
     let link = |file: &str, label: &str| {
         format!("[{label}](https://github.com/{repo}/releases/download/v{version}/{file})")
     };
     let row = |label: &str, name: fn(&str, Arch) -> String| {
-        let cells: Vec<String> = ARCHES
+        let cells: Vec<String> = arches
             .iter()
             .map(|arch| {
                 let file = name(version, *arch);
@@ -1049,8 +1062,16 @@ fn download_table(repo: &str, version: &str, linux: bool) -> String {
             .collect();
         format!("| **{label}** | {} |", cells.join(" | "))
     };
+    let headers: Vec<&str> = arches
+        .iter()
+        .map(|a| if a.name == "arm64" { "ARM64" } else { a.name })
+        .collect();
+    let sep = std::iter::repeat_n("---", arches.len() + 1)
+        .collect::<Vec<_>>()
+        .join(" | ");
     let mut table = format!(
-        "| | x64 | ARM64 |\n| --- | --- | --- |\n{}\n{}",
+        "| | {} |\n| {sep} |\n{}\n{}",
+        headers.join(" | "),
         row("Installer", setup_name),
         row("Portable", exe_name)
     );
@@ -2306,5 +2327,18 @@ mod tests {
         let notes = fork_release_notes("0.14.1-my.3");
         assert!(notes.contains("My Arke 0.14.1-my.3"), "{notes}");
         assert!(notes.contains("Name & list"), "{notes}");
+    }
+
+    // FORK(updater)
+    #[test]
+    fn fork_release_page_omits_arm64_column_when_x64_only() {
+        let packaged = vec![
+            PathBuf::from("dist/arke-0.14.1-my.5.exe"),
+            PathBuf::from("dist/arke-0.14.1-my.5-setup.exe"),
+        ];
+        let page = release_page("thanhson251189/my-Arke", "0.14.1-my.5", &packaged, "notes");
+        assert!(page.starts_with("| | x64 |\n| --- | --- |\n"), "{page}");
+        assert!(!page.contains("ARM64"), "{page}");
+        assert!(!page.contains("-arm64"), "{page}");
     }
 }

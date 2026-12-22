@@ -123,5 +123,5 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | updater | `crates/app/src/workspace/settings_panel/about.rs` | hàm `fork_updater` gọi `fork::updater::on_toggle(cx)` khi bật/tắt |
 | updater | `crates/app/src/workspace/settings_panel/registry.rs` | dòng `Row` mới `(P::About, G::AboutAdvanced, 6)`, key `fork-updater`, `on_off!(fork_updater)` |
 | updater | `crates/app/locales/settings.yml` | cuối file: `fork.setting_updater`, `fork.setting_updater_desc` (đủ 15 ngôn ngữ) |
-| branding, updater | `tools/xtask/src/main.rs` | `ARKE_RELEASES_REPO` override; kênh `fork`, `validate_fork_version`, `fork_release_notes`, `fork_app_name`, `update_keys_file` (`ARKE_FORK_RELEASE=1`), `fork-keygen`, tham số Inno Setup `/DAppName`/`/DAppRepo`, 2 unit test |
+| branding, updater | `tools/xtask/src/main.rs` | `ARKE_RELEASES_REPO` override; kênh `fork`, `validate_fork_version`, `fork_release_notes`, `fork_app_name`, `update_keys_file` (`ARKE_FORK_RELEASE=1`), `fork-keygen`, bảng tải `download_table_for` bỏ cột ARM64 khi phát hành chỉ x64, tham số Inno Setup `/DAppName`/`/DAppRepo`, 3 unit test |
 | updater | `.github/workflows/release.yml` | `tags: ["v*", "!v*-my.*"]` để nhường tag fork cho `fork-release.yml` |

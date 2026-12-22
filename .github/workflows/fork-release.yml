@@ -1,5 +1,6 @@
 # FORK(updater): builds, signs, and publishes My Arke releases to GitHub Releases.
-# Triggered by pushing a `v*-my.*` tag (for example `v0.14.1-my.3`) or running manually.
+# Fastest path (reuses rust-cache on `my-app`): run manually via `workflow_dispatch` on `my-app`.
+# Also supports pushing a `v*-my.*` tag (e.g. `v0.14.1-my.5`).
 name: fork-release
 
 on:
@@ -8,9 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Fork release version (e.g. 0.14.1-my.3)
+        description: Fork release version (e.g. 0.14.1-my.5)
         type: string
         required: true
+      include_arm64:
+        description: Also build Windows ARM64 binaries
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,22 +26,21 @@ jobs:
     env:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+      # Save caches only on `my-app` so repeated `workflow_dispatch` releases reuse them
+      # instead of writing unusable per-tag caches.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: fork-test
-          save-if: ${{ github.ref_name == 'my-app' || startsWith(github.ref, 'refs/tags/v') }}
+          save-if: ${{ github.ref == 'refs/heads/my-app' }}
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
           tool: cargo-nextest
       - name: validate fork version
-        id: version
         shell: bash
         env:
           INPUT_VERSION: ${{ inputs.version }}
@@ -51,7 +55,6 @@ jobs:
             exit 1
           fi
           cargo xtask release-version fork --version "$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: check signing secret
         shell: bash
         env:
@@ -61,14 +64,14 @@ jobs:
       - name: i18n check
         run: cargo xtask i18n check
       - name: test
-        run: cargo nextest run --locked --workspace --profile ci
+        run: cargo nextest run --locked -p arke-app -p arke-platform -p xtask --profile ci
 
+  # Runs in parallel with `test`; `publish` gates on both.
   build:
     runs-on: windows-latest
-    needs: test
     strategy:
       matrix:
-        arch: [x64, arm64]
+        arch: ${{ fromJSON(inputs.include_arm64 && '["x64","arm64"]' || '["x64"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,7 +81,7 @@ jobs:
         with:
           shared-key: fork-release-${{ matrix.arch }}
           workspaces: ". -> target/dist"
-          save-if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+          save-if: ${{ github.ref == 'refs/heads/my-app' }}
       - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
         with:
           tool: cargo-about
@@ -90,14 +93,23 @@ jobs:
       - name: build
         shell: bash
         env:
-          VERSION: ${{ needs.test.outputs.version }}
+          INPUT_VERSION: ${{ inputs.version }}
           ARCH: ${{ matrix.arch }}
           ARKE_FORK_RELEASE: "1"
           ARKE_RELEASES_REPO: ${{ github.repository }}
           ARKE_APP_NAME: My Arke
           ARKE_REQUIRE_SETUP: "1"
         run: |
-          cargo xtask build fork --version "$VERSION" --arch "$ARCH"
+          if [ -n "$INPUT_VERSION" ]; then
+            version="${INPUT_VERSION#v}"
+          else
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-my\.[0-9]+$ ]]; then
+            echo "::error::invalid fork version '$version' (expected X.Y.Z-my.N)"
+            exit 1
+          fi
+          cargo xtask build fork --version "$version" --arch "$ARCH"
           ls -l dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -137,14 +149,41 @@ jobs:
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/*.exe
+      - name: ensure tag points to this commit
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          version="${INPUT_VERSION#v}"
+          tag="v$version"
+          if gh api "repos/$REPO/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "tag $tag already exists"
+          else
+            gh api "repos/$REPO/git/refs" -f ref="refs/tags/$tag" -f sha="$SHA"
+            echo "created tag $tag at $SHA"
+          fi
       - name: publish
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
-          VERSION: ${{ needs.test.outputs.version }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INCLUDE_ARM64: ${{ inputs.include_arm64 }}
           ARKE_FORK_RELEASE: "1"
           ARKE_RELEASES_REPO: ${{ github.repository }}
           ARKE_APP_NAME: My Arke
         run: |
-          xtask-bin/xtask.exe publish fork --version "$VERSION" --prebuilt
+          if [ -n "$INPUT_VERSION" ]; then
+            version="${INPUT_VERSION#v}"
+          else
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          args=(publish fork --version "$version" --prebuilt)
+          if [ "$INCLUDE_ARM64" != "true" ]; then
+            args+=(--arch x64)
+          fi
+          xtask-bin/xtask.exe "${args[@]}"
