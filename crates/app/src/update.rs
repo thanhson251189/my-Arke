@@ -498,16 +498,15 @@ fn part_path(target: &Path) -> PathBuf {
     target.with_file_name(format!("{stem}.part"))
 }
 
-/// Download the new version (background thread) and verify SHA-256. `progress(downloaded, total)`.
+/// Download the new version (background thread) and verify SHA-256. `progress(downloaded, total)`
+/// returns `false` to stop.
 pub(crate) fn download(
     release: &Release,
-    progress: &mut dyn FnMut(u64, Option<u64>),
+    // FORK(updater): let callers cancel an in-flight manual download.
+    progress: &mut dyn FnMut(u64, Option<u64>) -> bool,
 ) -> Result<PathBuf, UpdateError> {
     let dir = updates_dir().ok_or(UpdateError::NoUpdatesDir)?;
-    download_to(&dir, release, &mut |done, total| {
-        progress(done, total);
-        true
-    })
+    download_to(&dir, release, progress)
 }
 
 /// [`download`] into `dir`, continuing the partial download (`.part`) an earlier try left;
@@ -1387,6 +1386,11 @@ pub(crate) fn checked(
     result: Result<Option<Release>, UpdateError>,
     cx: &mut App,
 ) {
+    // FORK(updater)
+    if !crate::fork::updater::source_allowed(cx) {
+        UpdateState::set(cx, UpdateState::Idle);
+        return;
+    }
     // The channel changed while this was running: its answer is for the old one.
     let now = crate::settings::SettingsStore::global(cx)
         .read(cx)
@@ -1426,6 +1430,10 @@ pub(crate) fn start_download(release: Release, cx: &mut App) {
     }
     // Chosen by hand: a background download or its next try stops.
     crate::update_quiet::stop(cx);
+    // FORK(updater): cancel signal for the manual download thread when `fork_updater` turns off.
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    crate::update_quiet::track_manual_download(std::sync::Arc::clone(&stop), cx);
+    let stop_bg = std::sync::Arc::clone(&stop);
     UpdateState::set(
         cx,
         UpdateState::Downloading(release.clone(), 0, release.size),
@@ -1435,20 +1443,35 @@ pub(crate) fn start_download(release: Release, cx: &mut App) {
     crate::explorer::spawn_thread("update-download", move || {
         let progress_tx = tx.clone();
         let mut last = std::time::Instant::now();
-        let result = download(&job, &mut |done, total| {
+        let downloaded = download(&job, &mut |done, total| {
+            if stop_bg.load(std::sync::atomic::Ordering::Relaxed) {
+                return false;
+            }
             if last.elapsed() >= std::time::Duration::from_millis(150) {
                 last = std::time::Instant::now();
                 let _ = progress_tx.send(Ok((done, total.unwrap_or(job.size))));
             }
-        })
-        .and_then(|path| install(&path));
+            true
+        });
+        if stop_bg.load(std::sync::atomic::Ordering::Relaxed) {
+            if let Ok(path) = downloaded {
+                remove_download(&path);
+            }
+            if let Some(dir) = updates_dir() {
+                let _ = std::fs::remove_file(part_path(&dir.join(&job.exe_name)));
+            }
+            return;
+        }
+        let result = downloaded.and_then(|path| install(&path));
         let _ = tx.send(Err(result));
     });
     cx.spawn(async move |cx| {
         while let Ok(message) = rx.recv_async().await {
             let done = cx.update(|cx| {
                 // FORK(updater)
-                if !crate::fork::updater::source_allowed(cx) {
+                if stop.load(std::sync::atomic::Ordering::Relaxed)
+                    || !crate::fork::updater::source_allowed(cx)
+                {
                     UpdateState::set(cx, UpdateState::Idle);
                     return true;
                 }

@@ -114,8 +114,8 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | updater | `crates/app/src/settings.rs` | field `Settings::fork_updater` (mặc định `true`) trong struct và `impl Default` |
 | updater | `crates/app/src/settings/read.rs` | thêm `fork_updater` vào danh sách `plain` |
 | updater | `crates/app/src/update_sig.rs` | `verify` dùng `fork::updater::verify_keys()` khi là bản fork |
-| updater | `crates/app/src/update.rs` | `Version::channel` coi `my` là `Channel::Stable`; `has_news`, `start_download`, `restart`, `start_check`, `channel_changed`, `auto_changed`, `auto_check` kiểm tra `source_allowed`/`has_source` |
-| updater | `crates/app/src/update_quiet.rs` | `enabled`, `on_report`, `forget` (xóa `restart_waiting`), `on_quit`, `restart_now` kiểm tra `source_allowed` |
+| updater | `crates/app/src/update.rs` | `Version::channel` coi `my` là `Channel::Stable`; `has_news`, `checked`, `start_download` (cùng cờ hủy cho `download`), `restart`, `start_check`, `channel_changed`, `auto_changed`, `auto_check` kiểm tra `source_allowed`/`has_source` |
+| updater | `crates/app/src/update_quiet.rs` | `enabled`, `on_report`, `forget` (xóa `restart_waiting`), `stop` / `track_manual_download` (`manual_stop`), `on_quit`, `restart_now` kiểm tra `source_allowed` |
 | updater | `crates/app/src/workspace/update_page.rs` | `update_card` và `update_notice` kiểm tra thêm `source_allowed(cx)` |
 | updater | `crates/app/src/workspace/whats_new_page.rs` | `update_action` kiểm tra `source_allowed(cx)`; ghi chú bản fork không gắn nhãn `Testing` |
 | updater | `crates/app/src/whats_new.rs` | `this_build`, `key`, `on_startup` nối qua `fork::updater` để hiện ghi chú fork, tránh lặp changelog upstream và nhận diện downgrade `-my.N` |

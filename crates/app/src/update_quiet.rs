@@ -145,6 +145,8 @@ pub(crate) struct Quiet {
     wanted: Option<Release>,
     /// Stops the running download (none while it waits to try again).
     stop: Option<Arc<AtomicBool>>,
+    // FORK(updater): stops an active manual download when `fork_updater` is turned off.
+    manual_stop: Option<Arc<AtomicBool>>,
     /// Failed tries at `wanted`.
     tries: u32,
     /// The last try found the connection metered.
@@ -457,9 +459,22 @@ pub(crate) fn stop(cx: &mut App) {
     if let Some(stop) = q.stop.take() {
         stop.store(true, Ordering::Relaxed);
     }
+    // FORK(updater)
+    if let Some(manual) = q.manual_stop.take() {
+        manual.store(true, Ordering::Relaxed);
+    }
     q.wanted = None;
     q.metered = false;
     q.generation += 1;
+}
+
+// FORK(updater): tracks the active manual download's cancel flag so turning off
+// `fork_updater` (or starting a new download) stops its background thread too.
+pub(crate) fn track_manual_download(stop: Arc<AtomicBool>, cx: &mut App) {
+    let q = state(cx);
+    if let Some(old) = q.manual_stop.replace(stop) {
+        old.store(true, Ordering::Relaxed);
+    }
 }
 
 /// The check says there's nothing newer (the release was taken back): the waiting download goes.

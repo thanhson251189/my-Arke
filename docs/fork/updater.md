@@ -37,10 +37,12 @@
   - `crates/app/src/settings/read.rs` — thêm `fork_updater` vào `plain`.
   - `crates/app/src/update_sig.rs` — `verify` chuyển sang `verify_keys()` khi là bản fork.
   - `crates/app/src/update.rs` — `Version::channel` map `my` → `Channel::Stable`; kiểm tra
-    `source_allowed` / `has_source` trong `has_news`, `start_check`, `start_download`, `restart`,
+    `source_allowed` / `has_source` trong `has_news`, `checked`, `start_check`, `start_download`
+    (đổi `download` nhận callback `-> bool` và dọn `.part`/file vừa tải khi đã hủy), `restart`,
     `channel_changed`, `auto_changed`, `auto_check`.
   - `crates/app/src/update_quiet.rs` — `enabled`, `on_report`, `forget` (xóa `restart_waiting`),
-    `on_quit`, `restart_now` kiểm tra `source_allowed(cx)`.
+    `stop` / `track_manual_download` (lưu `manual_stop`), `on_quit`, `restart_now` kiểm tra
+    `source_allowed(cx)`.
   - `crates/app/src/workspace/update_page.rs` — `update_card` và `update_notice` kiểm tra thêm
     `source_allowed(cx)`.
   - `crates/app/src/workspace/whats_new_page.rs` — `update_action` kiểm tra `source_allowed(cx)`;
@@ -68,8 +70,8 @@
   - `cargo xtask i18n check` — sạch (đủ 15 ngôn ngữ).
   - `cargo lint` — sạch toàn workspace.
   - `cargo nextest run -p arke-app -p xtask --no-fail-fast` — 2935/2936 qua (1 flaky tải CPU
-    `preview_info::a_previewed_folder_lists_its_total_size` qua ngay khi chạy lại 0.172s).
-    Toàn bộ `arke-app` (2896/2896) và `xtask` (56/56) qua, gồm `fork::updater::tests`,
+    `tests::tabs::ctrl_click_opens_pages_in_background_tabs`, đã chạy lại kiểm chứng). Toàn bộ
+    `arke-app` (2896/2896) và `xtask` (56/56) qua, gồm `fork::updater::tests`,
     `fork_updater_toggle_off_cancels_background_download_and_blocks_apply`, và
     `validates_fork_versions`.
 

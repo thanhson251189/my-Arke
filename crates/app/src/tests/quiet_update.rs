@@ -1024,4 +1024,20 @@ fn fork_updater_toggle_off_cancels_background_download_and_blocks_apply(cx: &mut
     assert!(!cx.update(|_, cx| UpdateState::has_news(cx)));
     quit_as(cx, Some(QuitReason::User));
     assert!(host.applied().is_empty());
+
+    // Late check result while `fork_updater` is off must stay Idle, never Available.
+    let ch = channel(cx);
+    cx.update(|_, cx| crate::update::checked(ch, Ok(Some(release("0.14.1-my.7"))), cx));
+    assert_eq!(state(cx), UpdateState::Idle);
+    assert!(!cx.update(|_, cx| UpdateState::has_news(cx)));
+
+    // Manual download cancel flag is signaled when `fork_updater` turns off.
+    let manual_stop = Arc::new(AtomicBool::new(false));
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.fork_updater = true, cx));
+        update_quiet::track_manual_download(Arc::clone(&manual_stop), cx);
+        SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.fork_updater = false, cx));
+        crate::fork::updater::on_toggle(cx);
+    });
+    assert!(manual_stop.load(Ordering::Relaxed));
 }
