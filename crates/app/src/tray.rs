@@ -78,6 +78,10 @@ pub(crate) fn install_tray(
                     update_quiet::quit(update_quiet::QuitReason::User, cx);
                 }
                 platform::tray::TrayCommand::Update => {
+                    // FORK(updater)
+                    if !crate::fork::updater::source_allowed(cx) {
+                        return;
+                    }
                     platform::tray::apply_activation_token(cx);
                     // The window used last (or a new one) shows the update's notes, with Download.
                     let window = last_window(cx).or_else(|| {
@@ -110,7 +114,12 @@ pub(crate) fn install_tray(
     // The menu offers an update that was found (and not yet installed).
     cx.observe_global::<update::UpdateState>(|cx| {
         platform::tray::set_update(match update::UpdateState::get(cx) {
-            update::UpdateState::Available(r) if !update_quiet::hidden(cx) => Some(r.version),
+            // FORK(updater)
+            update::UpdateState::Available(r)
+                if crate::fork::updater::source_allowed(cx) && !update_quiet::hidden(cx) =>
+            {
+                Some(r.version)
+            }
             _ => None,
         });
     })

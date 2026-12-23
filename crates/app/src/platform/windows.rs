@@ -403,6 +403,13 @@ pub(crate) fn label_app_window(window: WindowRef) {
     app_id::label_window(window, id, exe);
 }
 
+// FORK(branding): updates live taskbar display names when `fork_branding` changes.
+pub(crate) fn set_taskbar_display_name(name: &str) {
+    if !cfg!(test) {
+        app_id::set_display_name(name);
+    }
+}
+
 /// Whether the mouse message being handled was made by Windows from a finger or a pen (it marks
 /// those with a signature in the message's extra info), not by a mouse or touchpad. Single-click
 /// mode selects what the pointer rests on; a finger or a pen hovering over the screen isn't

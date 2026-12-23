@@ -27,9 +27,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyWindow, GetCursorPos,
     GetSystemMetrics, HICON, HWND_MESSAGE, IMAGE_ICON, LR_DEFAULTCOLOR, LoadIconW, LoadImageW,
     MF_CHECKED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED, RegisterClassW, RegisterWindowMessageW,
-    SM_CXSMICON, SetForegroundWindow, SetTimer, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON,
-    TrackPopupMenu, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_LBUTTONUP, WM_RBUTTONUP, WM_TIMER,
-    WNDCLASSW,
+    SM_CXSMICON, SetForegroundWindow, SetTimer, SetWindowTextW, TPM_NONOTIFY, TPM_RETURNCMD,
+    TPM_RIGHTBUTTON, TrackPopupMenu, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP, WM_LBUTTONUP,
+    WM_RBUTTONUP, WM_TIMER, WNDCLASSW,
 };
 use windows::core::{Owned, PCWSTR, w};
 
@@ -70,6 +70,18 @@ const NOTICE_AT_MOST_MS: u32 = 60_000;
 static TAKEOVER: AtomicBool = AtomicBool::new(false);
 /// Version of an update that was found and isn't installed, for the menu.
 static UPDATE: parking_lot::Mutex<Option<String>> = parking_lot::Mutex::new(None);
+// FORK(branding): dynamic tray window title and tooltip so toggling `fork_branding` off restores
+// upstream "Arke".
+static DISPLAY_NAME: parking_lot::Mutex<Option<String>> = parking_lot::Mutex::new(None);
+
+fn display_name() -> String {
+    DISPLAY_NAME
+        .lock()
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Arke")
+        .to_owned()
+}
 /// Message Windows broadcasts when the taskbar is recreated (id registered at runtime)
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
 /// Who is told when the taskbar is created again ([`follow_taskbar_restarts`]).
@@ -195,13 +207,14 @@ fn make_window() -> Option<HWND> {
     // SAFETY: the name is a NUL-terminated literal.
     let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
     TASKBAR_CREATED.store(taskbar_created, Ordering::Relaxed);
+    // FORK(branding)
+    let title = wide(display_name());
     // SAFETY: on the UI thread, a message-only window of the class registered above.
     let created = unsafe {
         CreateWindowExW(
             WINDOW_EX_STYLE(0),
             w!("ArkeTray"),
-            // FORK(branding)
-            w!("My Arke"),
+            PCWSTR(title.as_ptr()),
             WINDOW_STYLE(0),
             0,
             0,
@@ -230,6 +243,25 @@ pub fn set_takeover(on: bool) {
 /// Tells the menu about an update that was found (`None` once there is none to offer).
 pub fn set_update(version: Option<String>) {
     *UPDATE.lock() = version;
+}
+
+/// FORK(branding): updates the hidden tray window title and tooltip when `fork_branding` changes.
+pub fn set_display_name(name: &str) {
+    *DISPLAY_NAME.lock() = (!name.is_empty()).then(|| name.to_owned());
+    let raw = WINDOW.load(Ordering::Relaxed);
+    if raw == 0 {
+        return;
+    }
+    let hwnd = HWND(raw as *mut _);
+    let shown = display_name();
+    let title = wide(&shown);
+    // SAFETY: `hwnd` is a window we created on the UI thread; `title` is NUL-terminated.
+    let _ = unsafe { SetWindowTextW(hwnd, PCWSTR(title.as_ptr())) };
+    let mut data = icon_data(hwnd);
+    data.uFlags = NIF_TIP;
+    fill(&mut data.szTip, &shown);
+    // SAFETY: `data` describes the icon we added on `hwnd`.
+    let _ = unsafe { Shell_NotifyIconW(NIM_MODIFY, &raw const data) };
 }
 
 /// Remove the icon (before quitting or when the setting is turned off). No-op if never added.
@@ -304,9 +336,7 @@ fn add_icon(hwnd: HWND) -> bool {
             .unwrap_or_default(),
     };
     // FORK(branding)
-    for (slot, unit) in data.szTip.iter_mut().zip("My Arke".encode_utf16()) {
-        *slot = unit;
-    }
+    fill(&mut data.szTip, &display_name());
     // SAFETY: data's fields are valid for the call.
     let added = unsafe { Shell_NotifyIconW(NIM_ADD, &raw const data) }.as_bool();
     // The shell has copied the icon (or failed); ours is no longer needed.

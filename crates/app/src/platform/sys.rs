@@ -127,6 +127,11 @@ pub(crate) use super::windows::process::owns_foreground;
 pub(crate) use super::port::sys::{label_app_window, take_taskbar_identity};
 #[cfg(windows)]
 pub(crate) use super::windows::{label_app_window, take_taskbar_identity};
+// FORK(branding): updates live taskbar display names when `fork_branding` changes.
+#[cfg(not(windows))]
+pub(crate) fn set_taskbar_display_name(_name: &str) {}
+#[cfg(windows)]
+pub(crate) use super::windows::set_taskbar_display_name;
 
 // Process and system
 // Whether the system is shutting down, and whether the network connection is metered

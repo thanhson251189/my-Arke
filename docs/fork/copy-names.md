@@ -30,7 +30,11 @@
 - File mới:
   - `crates/app/src/fork.rs` — khai báo module fork (chỗ chứa các tính năng fork sau này).
   - `crates/app/src/fork/copy_names.rs` — đọc công tắc (`enabled`), dựng chuỗi tên/không đuôi
-    (`text`, `name_of`), chép clipboard (`copy`), 3 unit test.
+    (`text`, `name_of`), gọi `fork::names::file_stem` và `fork::list_dialog::copy_text_background`,
+    3 unit test.
+  - `crates/app/src/fork/names.rs` — helper dùng chung (`strip_outer_quotes`, `entry_name`,
+    `file_stem`, `entry_stem`, `NameIndex`).
+  - `crates/app/src/fork/menu.rs` — `Explorer::insert_fork_menu` gom menu con **Name & list ›**.
   - `docs/fork/copy-names.md` — file này.
   - `MY_CHANGES.md` — mục lục tính năng và bảng chỗ nối.
 
@@ -38,9 +42,10 @@
   `// FORK(copy-names)`):
   - `crates/app/src/lib.rs` — `mod fork;`.
   - `crates/app/src/explorer/menu.rs` — 2 biến thể `MenuCommand::CopyNames`,
-    `MenuCommand::CopyBasenames`; thêm 2 lệnh vào nhánh icon `Icon::CopyPath` trong `glyph_for`.
-  - `crates/app/src/explorer/menu/build.rs` — `insert_fork_menu` gom vào menu con **Name & list ›**
-    và gọi `decorate(&mut children)`.
+    `MenuCommand::CopyBasenames`; thêm 2 lệnh vào nhánh icon `Icon::CopyPath` trong `glyph_for`;
+    mở rộng `MenuItem::glyph`, `decorate`, `lab`, `item` lên `pub(crate)`.
+  - `crates/app/src/explorer/menu/access.rs` — mở rộng `own_access` lên `pub(crate)`.
+  - `crates/app/src/explorer/menu/build.rs` — gọi `self.insert_fork_menu(&mut entries, &targets, cx)`.
   - `crates/app/src/explorer/menu/commands.rs` — nhánh `C::CopyNames | C::CopyBasenames` trong
     `run_menu_command`.
   - `crates/app/src/settings.rs` — field `Settings::fork_copy_names` (mặc định `true`) trong

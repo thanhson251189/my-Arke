@@ -39,8 +39,10 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | Tính năng | File | Chỗ sửa |
 | --- | --- | --- |
 | copy-names | `crates/app/src/lib.rs` | khai báo `mod fork;` ngay sau `mod follow_settings;` |
-| copy-names | `crates/app/src/explorer/menu.rs` | 2 biến thể `MenuCommand::CopyNames`, `MenuCommand::CopyBasenames` sau `CopyPath`; thêm 2 lệnh vào nhánh icon `Icon::CopyPath` trong `glyph_for`; mở rộng `MenuItem::glyph` lên `pub(crate)` để test kiểm tra icon |
-| copy-names | `crates/app/src/explorer/menu/build.rs` | `make_context_menu`: gọi `self.insert_fork_menu(&mut entries, &targets, cx)` để gom vào menu con **Name & list ›** ngay dưới `CopyPath`/`CopyRelativePath` và chạy `decorate(&mut children)` (gán icon đầy đủ) |
+| copy-names | `crates/app/src/explorer.rs` | mở rộng `mod menu;` lên `pub(crate)` cho `fork::menu` |
+| copy-names | `crates/app/src/explorer/menu.rs` | 2 biến thể `MenuCommand::CopyNames`, `MenuCommand::CopyBasenames` sau `CopyPath`; thêm 2 lệnh vào nhánh icon `Icon::CopyPath` trong `glyph_for`; mở rộng `mod access;`, `MenuItem::glyph`, `decorate`, `lab`, `item` lên `pub(crate)` |
+| copy-names | `crates/app/src/explorer/menu/access.rs` | mở rộng `own_access` lên `pub(crate)` cho `fork::menu` |
+| copy-names | `crates/app/src/explorer/menu/build.rs` | `make_context_menu`: gọi `self.insert_fork_menu(&mut entries, &targets, cx)` (triển khai ở `crates/app/src/fork/menu.rs`) |
 | copy-names | `crates/app/src/explorer/menu/commands.rs` | `run_menu_command`: nhánh `C::CopyNames | C::CopyBasenames` gọi `fork::copy_names::copy` |
 | copy-names | `crates/app/src/settings.rs` | field `Settings::fork_copy_names` (mặc định `true`) trong struct và `impl Default` |
 | copy-names | `crates/app/src/settings/read.rs` | thêm `fork_copy_names` vào danh sách `plain` của macro `settings!` |
@@ -50,8 +52,8 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | copy-names | `crates/app/locales/settings.yml` | cuối file: `fork.setting_copy_names`, `fork.setting_copy_names_desc` (đủ 15 ngôn ngữ) |
 | copy-names | `crates/app/locales/operations.yml` | cuối file: `fork.names_copied_one`, `fork.names_copied_other` (đủ 15 ngôn ngữ) |
 | copy-names | `crates/app/src/tests/context_menu.rs` | cuối file: test `fork_copy_names_rows_copy_names_and_basenames` (đánh dấu `FORK(copy-names)` trong doc comment) |
-| copy-by-list | `crates/app/src/fork.rs` | khai báo `pub(crate) mod copy_by_list;` |
-| copy-by-list | `crates/app/src/explorer.rs` | `bind_keys`: gọi `fork::copy_by_list::dialog::bind_keys(cx)`; struct `Explorer`: field `fork_copy_list` (khởi tạo `None`), mở rộng `events_tx` và `list_focus` lên `pub(crate)` |
+| copy-by-list | `crates/app/src/fork.rs` | khai báo `pub(crate) mod copy_by_list;`, `pub(crate) mod list_dialog;`, `pub(crate) mod menu;`, `pub(crate) mod names;` |
+| copy-by-list | `crates/app/src/explorer.rs` | `bind_keys`: gọi `fork::copy_by_list::dialog::bind_keys(cx)`; struct `Explorer`: field `fork_copy_list: DialogSlot<CopyByListState>` (khởi tạo `DialogSlot::default()`), mở rộng `events_tx` và `list_focus` lên `pub(crate)` |
 | copy-by-list | `crates/app/src/explorer/selection.rs` | mở rộng `scroll_to_index` lên `pub(crate)` |
 | copy-by-list | `crates/app/src/explorer/ops.rs` | mở rộng `put_on_clipboard` lên `pub(crate)` |
 | copy-by-list | `crates/app/src/explorer/view.rs` | `render_floating`: thêm `self.render_copy_by_list(window, cx)` |
@@ -71,9 +73,9 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | copy-by-list | `crates/app/locales/operations.yml` | cuối file: các khóa `fork.copy_list_*` (đủ 15 ngôn ngữ) |
 | copy-by-list | `crates/app/src/tests/keyboard_reach.rs` | thêm `Surface` `"copy by list"` và test `copy_by_list_by_keyboard` |
 | copy-by-list | `crates/app/src/tests/context_menu.rs` | cuối file: test `fork_copy_by_list_selects_and_copies_matched_files` |
-| copy-by-list, rename-by-list | `crates/app/src/tests/context_menu.rs` | cuối file: test `fork_dialogs_own_the_keyboard` (phím tắt pane và Ctrl+L bị chặn khi một trong hai dialog mở) |
+| copy-by-list, rename-by-list | `crates/app/src/tests/context_menu.rs` | cuối file: test `fork_dialogs_own_the_keyboard`, `fork_dialogs_close_on_paste_after_pane_moved`; đánh dấu `// FORK(...)` cho `fork_submenu_items` |
 | rename-by-list | `crates/app/src/fork.rs` | khai báo `pub(crate) mod rename_by_list;` |
-| rename-by-list | `crates/app/src/explorer.rs` | `bind_keys`: gọi `fork::rename_by_list::dialog::bind_keys(cx)`; struct `Explorer`: field `fork_rename_list` (khởi tạo `None`) |
+| rename-by-list | `crates/app/src/explorer.rs` | `bind_keys`: gọi `fork::rename_by_list::dialog::bind_keys(cx)`; struct `Explorer`: field `fork_rename_list: DialogSlot<RenameByListState>` (khởi tạo `DialogSlot::default()`) |
 | rename-by-list | `crates/app/src/explorer/ops.rs` | thêm `Explorer::run_rename_many` sau `commit_batch_rename` |
 | rename-by-list | `crates/app/src/explorer/navigation.rs` | mở rộng `refused_in_archive` lên `pub(crate)` |
 | rename-by-list | `crates/app/src/explorer/view.rs` | `render_floating`: thêm `self.render_rename_by_list(window, cx)` |
@@ -88,7 +90,7 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | rename-by-list | `crates/app/locales/settings.yml` | cuối file: `fork.setting_rename_by_list`, `fork.setting_rename_by_list_desc` (đủ 15 ngôn ngữ) |
 | rename-by-list | `crates/app/locales/operations.yml` | cuối file: các khóa `fork.rename_list_*` (đủ 15 ngôn ngữ) |
 | rename-by-list | `crates/app/src/tests/keyboard_reach.rs` | thêm `Surface` `"rename by list"` và test `rename_by_list_by_keyboard` |
-| rename-by-list | `crates/app/src/tests/context_menu.rs` | cuối file: test `fork_rename_by_list_validates_and_renames_matched_files` |
+| rename-by-list | `crates/app/src/tests/context_menu.rs` | cuối file: test `fork_rename_by_list_validates_and_renames_matched_files`, `fork_rename_by_list_checks_collisions_across_filtered_out_entries` |
 | rename-by-list | `crates/platform/src/windows/fileops/undo.rs` | vòng lặp `Undo::PutBack` duyệt ngược (`items.iter().rev()`) để hoàn tác đổi tên chuỗi (`b → d`, `a → b`) không đụng tên |
 | rename-by-list | `crates/platform/src/linux/file_ops.rs` | vòng lặp `Undo::PutBack` duyệt ngược (`items.iter().rev()`) để hoàn tác đổi tên chuỗi không đụng tên |
 | rename-by-list | `crates/platform/src/windows/fileops/tests.rs` | cuối file: test `fork_undo_put_back_replays_chained_renames_in_reverse_order` |
@@ -102,11 +104,15 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | branding | `crates/app/src/workspace/settings_panel/about.rs` | `about_header` hiển thị `app_name(cx)` với `.id("about-app-name").a11y(gpui::Role::Heading, name)` và `.child(name)` (không bọc `readable` để tránh node text con trùng nhãn heading vì hàng `about-header` nằm trong `begin_texts` của registry); thêm hàm `fork_branding` |
 | branding | `crates/app/src/workspace/settings_panel/registry.rs` | dòng `Row` mới `(P::About, G::AboutAdvanced, 5)`, key `fork-branding`, `on_off!(fork_branding)` |
 | branding | `crates/app/locales/settings.yml` | cuối file: `fork.setting_branding`, `fork.setting_branding_desc` (đủ 15 ngôn ngữ) |
-| branding | `crates/app/arke.rc` | thay `FileDescription` và `ProductName` bằng `@APP_NAME@` |
+| branding | `crates/app/arke.rc` | thay `FileDescription` và `ProductName` bằng `@APP_NAME@` (đánh dấu `// FORK(branding)`) |
 | branding | `crates/app/build.rs` | đọc `ARKE_APP_NAME` (mặc định `"My Arke"`) và thay `@APP_NAME@` |
-| branding | `crates/platform/src/windows/tray.rs` | tiêu đề message window và tooltip khay hệ thống `"My Arke"` |
-| branding | `crates/platform/src/windows/app_id.rs` | `DISPLAY_NAME = "My Arke"` |
-| branding, updater | `installer/arke.iss` | định nghĩa `AppName` (mặc định `"My Arke"`) và `AppRepo` (mặc định `"thanhson251189/my-Arke"`) cho metadata, URL, shortcut, `[Run]` |
+| branding | `crates/app/src/lib.rs` | gọi `fork::branding::follow(&store, cx)` sau `follow_language_setting` |
+| branding | `crates/app/src/platform/tray.rs` | thêm `set_display_name` chuyển tiếp sang `windows::tray::set_display_name` |
+| branding | `crates/app/src/platform/windows.rs` | thêm `set_taskbar_display_name` chuyển tiếp sang `app_id::set_display_name` |
+| branding | `crates/app/src/platform/sys.rs` | export `set_taskbar_display_name` (Windows dùng impl thật, non-Windows no-op) |
+| branding | `crates/platform/src/windows/tray.rs` | `DISPLAY_NAME` động + `set_display_name` cập nhật tiêu đề message window và tooltip (mặc định `"Arke"` khi tắt) |
+| branding | `crates/platform/src/windows/app_id.rs` | giữ `DISPLAY_NAME = "Arke"`, thêm `DISPLAY_NAME_OVERRIDE` + `NOTIFIER` + `set_display_name` cập nhật live window & notifier khi đổi công tắc |
+| branding, updater | `installer/arke.iss` | định nghĩa `AppName` (mặc định `"My Arke"`) và `AppRepo` (mặc định `"thanhson251189/my-Arke"`) cho metadata, URL, shortcut, `[Run]` (đánh dấu `; FORK(...)`) |
 | branding | `crates/app/src/tests/page_filter.rs` | kỳ vọng tiêu đề cửa sổ dùng `FORK_APP_NAME` |
 | branding | `crates/app/src/tests/place_names.rs` | kỳ vọng tiêu đề cửa sổ `" - My Arke"` |
 | branding | `crates/app/src/tests/tabs.rs` | kỳ vọng `" - My Arke"` và thêm test `fork_branding_toggle_switches_window_title_and_about_header` |
@@ -114,14 +120,18 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | updater | `crates/app/src/settings.rs` | field `Settings::fork_updater` (mặc định `true`) trong struct và `impl Default` |
 | updater | `crates/app/src/settings/read.rs` | thêm `fork_updater` vào danh sách `plain` |
 | updater | `crates/app/src/update_sig.rs` | `verify` dùng `fork::updater::verify_keys()` khi là bản fork |
-| updater | `crates/app/src/update.rs` | `Version::channel` coi `my` là `Channel::Stable`; `has_news`, `checked`, `start_download` (dùng `ManualDownloadMsg`, chỉ dọn file trên luồng UI khi vẫn đang tắt để tránh race), `restart`, `start_check`, `channel_changed`, `auto_changed`, `auto_check` kiểm tra `source_allowed`/`has_source` |
-| updater | `crates/app/src/update_quiet.rs` | `enabled`, `on_report`, `forget` (xóa `restart_waiting`), `stop` / `track_manual_download` (`manual_stop`), `on_quit`, `restart_now` kiểm tra `source_allowed` |
+| updater | `crates/app/src/update.rs` | `Version::channel` coi `my` là `Channel::Stable`; mở rộng `part_path` lên `pub(crate)`; `has_news`, `checked`, `start_download` (dùng `fork::updater::ManualDownloadMsg`, `begin_manual_download`, `discard_canceled_manual_download`), `restart`, `run_setup` (re-check `allowed_flag` sau verify chữ ký), `start_check`, `channel_changed`, `auto_changed`, `auto_check` kiểm tra `source_allowed`/`has_source` |
+| updater | `crates/app/src/update_quiet.rs` | `enabled`, `on_report` (gọi `host.discard` khi `!source_allowed`), `forget` (xóa `restart_waiting`), `stop` (gọi `fork::updater::cancel_manual_download`), `on_quit`, `restart_now`, `restart_when_done` kiểm tra `source_allowed` |
+| updater | `crates/app/src/tray.rs` | `TrayCommand::Update` và `observe_global::<UpdateState>` kiểm tra `fork::updater::source_allowed(cx)` |
+| updater | `crates/app/src/lib.rs` | gọi `fork::updater::follow(&store, cx)` để bắt cả trường hợp reload `settings.json` |
 | updater | `crates/app/src/workspace/update_page.rs` | `update_card` và `update_notice` kiểm tra thêm `source_allowed(cx)` |
 | updater | `crates/app/src/workspace/whats_new_page.rs` | `update_action` kiểm tra `source_allowed(cx)`; ghi chú bản fork không gắn nhãn `Testing` |
-| updater | `crates/app/src/whats_new.rs` | `this_build`, `key`, `on_startup` nối qua `fork::updater` để hiện ghi chú fork, tránh lặp changelog upstream và nhận diện downgrade `-my.N` |
-| updater | `crates/app/build.rs` | thêm `fork_notes()` nhúng `fork_notes.md` từ `ARKE_FORK_NOTES_FILE` hoặc `MY_CHANGES.md` |
+| updater | `crates/app/src/whats_new.rs` | `this_build`, `key`, `on_startup` nối qua `fork::updater` để hiện ghi chú fork tiếng Anh, tránh lặp changelog upstream và nhận diện downgrade `-my.N` |
+| updater | `crates/app/build.rs` | `mod build_fork;` gọi `build_fork::fork_notes()` nhúng `OUT_DIR/fork_notes.md` từ `ARKE_FORK_NOTES_FILE` hoặc `docs/fork/release-notes.md` |
 | updater | `crates/app/src/workspace/settings_panel/about.rs` | hàm `fork_updater` gọi `fork::updater::on_toggle(cx)` khi bật/tắt |
 | updater | `crates/app/src/workspace/settings_panel/registry.rs` | dòng `Row` mới `(P::About, G::AboutAdvanced, 6)`, key `fork-updater`, `on_off!(fork_updater)` |
 | updater | `crates/app/locales/settings.yml` | cuối file: `fork.setting_updater`, `fork.setting_updater_desc` (đủ 15 ngôn ngữ) |
-| branding, updater | `tools/xtask/src/main.rs` | `ARKE_RELEASES_REPO` override; kênh `fork`, `validate_fork_version`, `fork_release_notes`, `fork_app_name`, `update_keys_file` (`ARKE_FORK_RELEASE=1`), `fork-keygen`, bảng tải `download_table_for` bỏ cột ARM64 khi phát hành chỉ x64, tham số Inno Setup `/DAppName`/`/DAppRepo`, 3 unit test |
+| updater | `crates/app/src/tests/source_checks.rs` | đăng ký `fork/updater.rs ManualDownload` vào `NOT_DRAWN` |
+| updater | `crates/app/src/tests/quiet_update.rs` | test `fork_updater_toggle_off_cancels_background_download_and_blocks_apply` |
+| branding, updater | `tools/xtask/src/main.rs` | `mod fork;` (chi tiết tách sang `tools/xtask/src/fork.rs`); `ARKE_RELEASES_REPO` override; kênh `fork`, bảng tải `download_table_for` bỏ cột ARM64 khi x64-only, `update_keys_file`, `build_brand_for` giữ non-fork là `"Arke"`, bỏ upload changelog upstream (`zh-TW`, `zh-CN`) khi publish `fork`, giữ fixed-name `latest` copies cho fork |
 | updater | `.github/workflows/release.yml` | `tags: ["v*", "!v*-my.*"]` để nhường tag fork cho `fork-release.yml` |

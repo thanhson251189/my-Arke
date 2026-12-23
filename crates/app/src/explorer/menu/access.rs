@@ -43,7 +43,8 @@ fn access_in(locale: &str, name: &str, label: &str, skip: Option<&str>) -> Optio
         .then(|| derive_access(letter, label, skip, writes_key_after(locale)))
 }
 
-pub(super) fn own_access(name: &str, label: &str, skip: Option<&str>) -> Option<Access> {
+// FORK(copy-names, copy-by-list, rename-by-list): widened for `fork::menu`.
+pub(crate) fn own_access(name: &str, label: &str, skip: Option<&str>) -> Option<Access> {
     access_in(&rust_i18n::locale(), name, label, skip)
 }
 

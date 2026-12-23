@@ -147,8 +147,6 @@ pub(crate) struct Quiet {
     wanted: Option<Release>,
     /// Stops the running download (none while it waits to try again).
     stop: Option<Arc<AtomicBool>>,
-    // FORK(updater): stops an active manual download when `fork_updater` is turned off.
-    manual_stop: Option<Arc<AtomicBool>>,
     /// Failed tries at `wanted`.
     tries: u32,
     /// The last try found the connection metered.
@@ -339,6 +337,9 @@ fn on_report(release: &Release, stop: &Arc<AtomicBool>, report: Report, cx: &mut
     // FORK(updater)
     if !crate::fork::updater::source_allowed(cx) {
         stop.store(true, Ordering::Relaxed);
+        if let Report::Done(Ok(file)) = report {
+            host(cx).discard(&file);
+        }
         self::stop(cx);
         UpdateState::set(cx, UpdateState::Idle);
         return true;
@@ -461,22 +462,11 @@ pub(crate) fn stop(cx: &mut App) {
     if let Some(stop) = q.stop.take() {
         stop.store(true, Ordering::Relaxed);
     }
-    // FORK(updater)
-    if let Some(manual) = q.manual_stop.take() {
-        manual.store(true, Ordering::Relaxed);
-    }
     q.wanted = None;
     q.metered = false;
     q.generation += 1;
-}
-
-// FORK(updater): tracks the active manual download's cancel flag so turning off
-// `fork_updater` (or starting a new download) stops its background thread too.
-pub(crate) fn track_manual_download(stop: Arc<AtomicBool>, cx: &mut App) {
-    let q = state(cx);
-    if let Some(old) = q.manual_stop.replace(stop) {
-        old.store(true, Ordering::Relaxed);
-    }
+    // FORK(updater)
+    crate::fork::updater::cancel_manual_download(cx);
 }
 
 /// The check says there's nothing newer (the release was taken back): the waiting download goes.
@@ -695,6 +685,10 @@ pub(crate) fn restart_now(cx: &mut App) {
 /// Runs `restart` now, or once the running file operations are done, and the update that was
 /// going in by itself has stopped. Only the first one asked for meanwhile runs.
 pub(crate) fn restart_when_done(restart: impl Fn(&mut App) + 'static, cx: &mut App) {
+    // FORK(updater)
+    if !crate::fork::updater::source_allowed(cx) {
+        return;
+    }
     if !ops_running(cx) && !applying(cx) {
         restart(cx);
         return;
@@ -708,6 +702,11 @@ pub(crate) fn restart_when_done(restart: impl Fn(&mut App) + 'static, cx: &mut A
         loop {
             cx.background_executor().timer(Duration::from_secs(2)).await;
             let done = cx.update(|cx| {
+                // FORK(updater)
+                if !crate::fork::updater::source_allowed(cx) {
+                    state(cx).restart_waiting = false;
+                    return true;
+                }
                 if !state(cx).restart_waiting {
                     return true;
                 }

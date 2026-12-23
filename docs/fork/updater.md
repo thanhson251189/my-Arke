@@ -26,9 +26,21 @@
   - Workflow gốc `.github/workflows/release.yml` thêm `"!v*-my.*"` để không chạy trùng với tag fork.
 
 - File mới:
-  - `crates/app/src/fork/updater.rs` — hằng số `FORK_REPO`, `FORK_PUBLIC_KEY`, `FORK_PRE_TAG`, các
-    hàm kiểm tra `is_fork_build`, `enabled`, `source_allowed`, `has_source`, `verify_keys`,
-    `is_fork_prerelease` và 4 unit test.
+  - `crates/app/src/fork/updater.rs` — hằng số `FORK_REPO`, `FORK_PUBLIC_KEY`, `FORK_PRE_TAG`,
+    `ManualDownload` global (quản lý hủy & generation token của manual download thay vì gá vào
+    `update_quiet::Quiet`), các hàm `is_fork_build`, `enabled`, `source_allowed_for`,
+    `source_allowed`, `has_source`, `begin_manual_download`, `cancel_manual_download`,
+    `allowed_flag`, `discard_canceled_manual_download` (dọn file & rollback bản portable trên luồng
+    nền `"update-discard"`), `on_toggle`, `follow`, `verify_keys`, `is_fork_prerelease`,
+    `is_fork_version` (chỉ nhận số nguyên dương không số 0 đầu), `whats_new_key`,
+    `is_fork_downgrade` (coi `X.Y.Z -> X.Y.Z-my.1` là nâng cấp lên fork, không phải downgrade),
+    `this_build_notes` và 8 unit test.
+  - `crates/app/build_fork.rs` — nhúng `docs/fork/release-notes.md` (hoặc `ARKE_FORK_NOTES_FILE`,
+    có `cargo:rerun-if-changed` và báo lỗi rõ nếu đọc hỏng) thành `OUT_DIR/fork_notes.md`.
+  - `docs/fork/release-notes.md` — nguồn release notes tiếng Anh dùng chung giữa `build_fork.rs`
+    và `tools/xtask/src/fork.rs`.
+  - `tools/xtask/src/fork.rs` — helper phát hành fork (`build_brand_for`, `validate_fork_version`,
+    `release_notes`, `cmd_fork_keygen`, 3 unit test).
   - `.github/workflows/fork-release.yml` — pipeline build, ký số và phát hành cho tag `v*-my.*`.
   - `docs/fork/updater.md` — file này.
 
@@ -39,33 +51,43 @@
     `impl Default`.
   - `crates/app/src/settings/read.rs` — thêm `fork_updater` vào `plain`.
   - `crates/app/src/update_sig.rs` — `verify` chuyển sang `verify_keys()` khi là bản fork.
-  - `crates/app/src/update.rs` — `Version::channel` map `my` → `Channel::Stable`; kiểm tra
-    `source_allowed` / `has_source` trong `has_news`, `checked`, `start_check`, `start_download`
-    (đổi `download` nhận callback `-> bool`, dùng `ManualDownloadMsg` +
-    `finish_canceled_manual_download` / `cleanup_canceled_manual_download` để chỉ xóa `.part`/file
-    trên luồng UI khi `source_allowed` vẫn tắt, tránh race xóa nhầm lượt tải mới và không xóa
-    `current_exe()`), `restart`, `channel_changed`, `auto_changed`, `auto_check`.
-  - `crates/app/src/update_quiet.rs` — `enabled`, `on_report`, `forget` (xóa `restart_waiting`),
-    `stop` / `track_manual_download` (lưu `manual_stop`), `on_quit`, `restart_now` kiểm tra
-    `source_allowed(cx)`.
+  - `crates/app/src/update.rs` — `Version::channel` map `my` → `Channel::Stable`; mở rộng
+    `part_path` lên `pub(crate)`; kiểm tra `source_allowed` / `has_source` trong `has_news`,
+    `checked`, `start_check`, `start_download` (dùng `fork::updater::ManualDownloadMsg`,
+    `begin_manual_download`, `discard_canceled_manual_download` — không bao giờ xóa tệp trên UI
+    thread và rollback bản portable nếu `install` vừa kịp swap), `restart`, `run_setup` (kiểm tra
+    lại `allowed_flag` sau khi verify chữ ký), `channel_changed`, `auto_changed`, `auto_check`.
+  - `crates/app/src/update_quiet.rs` — `enabled`, `on_report` (gọi `host.discard` khi
+    `!source_allowed`), `forget` (xóa `restart_waiting`), `stop` (gọi
+    `fork::updater::cancel_manual_download`), `on_quit`, `restart_now`, `restart_when_done` kiểm
+    tra `source_allowed(cx)`.
+  - `crates/app/src/tray.rs` — `TrayCommand::Update` và `observe_global::<UpdateState>` kiểm tra
+    `fork::updater::source_allowed(cx)`.
+  - `crates/app/src/lib.rs` — gọi `fork::updater::follow(&store, cx)` để bắt cả trường hợp reload
+    `settings.json`.
   - `crates/app/src/workspace/update_page.rs` — `update_card` và `update_notice` kiểm tra thêm
     `source_allowed(cx)`.
   - `crates/app/src/workspace/whats_new_page.rs` — `update_action` kiểm tra `source_allowed(cx)`;
     ghi chú bản fork không gắn nhãn `Testing`.
   - `crates/app/src/whats_new.rs` — `this_build`, `key`, `on_startup` nối qua `fork::updater` để
-    hiện ghi chú fork, tránh lặp changelog upstream và nhận diện downgrade `-my.N`.
-  - `crates/app/build.rs` — thêm `fork_notes()` nhúng `OUT_DIR/fork_notes.md`.
+    hiện ghi chú fork tiếng Anh, tránh lặp changelog upstream và nhận diện đúng `X.Y.Z -> X.Y.Z-my.1`
+    cũng như downgrade `-my.N`.
+  - `crates/app/build.rs` — `mod build_fork;` gọi `build_fork::fork_notes()`.
+  - `crates/app/src/tests/source_checks.rs` — đăng ký `fork/updater.rs ManualDownload` trong
+    `NOT_DRAWN`.
+  - `crates/app/src/tests/quiet_update.rs` — test
+    `fork_updater_toggle_off_cancels_background_download_and_blocks_apply`.
   - `crates/app/src/workspace/settings_panel/about.rs` — hàm `fork_updater` vẽ thẻ công tắc và gọi
     `fork::updater::on_toggle(cx)`.
   - `crates/app/src/workspace/settings_panel/registry.rs` — dòng `Row` `fork-updater` tại
     `(P::About, G::AboutAdvanced, 6)`.
   - `crates/app/locales/settings.yml` — cuối file: `fork.setting_updater`,
     `fork.setting_updater_desc` (đủ 15 ngôn ngữ).
-  - `tools/xtask/src/main.rs` — đọc `ARKE_RELEASES_REPO` trước `release.toml`; thêm kênh `fork`,
-    `validate_fork_version`, `fork_release_notes`, `fork_app_name`, `update_keys_file` (đọc
-    `crates/app/src/fork/updater.rs` khi `ARKE_FORK_RELEASE=1`), lệnh `fork-keygen`, bảng tải
-    `download_table_for` bỏ cột ARM64 khi phát hành chỉ x64, truyền `/DAppName` và `/DAppRepo` vào
-    Inno Setup, thêm 3 unit test.
+  - `tools/xtask/src/main.rs` — `mod fork;` (logic tách sang `tools/xtask/src/fork.rs`); đọc
+    `ARKE_RELEASES_REPO` trước `release.toml`; kênh `fork`, `update_keys_file`, bảng tải
+    `download_table_for` bỏ cột ARM64 khi phát hành chỉ x64, `build_brand_for` giữ build non-fork
+    là `"Arke"`, giữ fixed-name `latest` copies cho kênh `fork`, và bỏ upload changelog
+    upstream (`zh-TW`, `zh-CN`) không có mục fork.
   - `installer/arke.iss` — mặc định `AppRepo = "thanhson251189/my-Arke"`.
   - `.github/workflows/release.yml` — `tags: ["v*", "!v*-my.*"]`.
 

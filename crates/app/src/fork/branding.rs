@@ -44,6 +44,23 @@ fn format_title(prefix: Option<&str>, fork_on: bool) -> String {
     }
 }
 
+/// Keeps platform tray and taskbar display names aligned with `Settings::fork_branding`.
+pub(crate) fn follow(store: &gpui::Entity<SettingsStore>, cx: &mut gpui::App) {
+    let applied = std::cell::Cell::new(None);
+    let apply = move |store: &SettingsStore| {
+        let on = store.settings.fork_branding;
+        if applied.replace(Some(on)) == Some(on) {
+            return;
+        }
+        let name = name_for(on);
+        crate::platform::tray::set_display_name(name);
+        crate::platform::sys::set_taskbar_display_name(name);
+    };
+    apply(store.read(cx));
+    cx.observe(store, move |store, cx| apply(store.read(cx)))
+        .detach();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

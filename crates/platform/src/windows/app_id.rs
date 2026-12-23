@@ -43,8 +43,50 @@ use crate::types::WindowRef;
 pub const INSTALLED: &str = "Koimsurai.Arke";
 
 /// What a relaunch shows: Arke's name.
-// FORK(branding)
-const DISPLAY_NAME: &str = "My Arke";
+const DISPLAY_NAME: &str = "Arke";
+
+// FORK(branding): runtime override for the display name so toggling `fork_branding` off restores
+// upstream "Arke" on live windows and the notification area notifier.
+static DISPLAY_NAME_OVERRIDE: Mutex<Option<String>> = Mutex::new(None);
+static NOTIFIER: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
+
+fn display_name_for(override_name: Option<&str>) -> String {
+    override_name
+        .filter(|s| !s.is_empty())
+        .unwrap_or(DISPLAY_NAME)
+        .to_owned()
+}
+
+fn display_name() -> String {
+    display_name_for(DISPLAY_NAME_OVERRIDE.lock().as_deref())
+}
+
+/// Updates the taskbar relaunch display name for future and live windows (and the notifier ID for
+/// unnamed copies). UI thread.
+pub fn set_display_name(name: &str) {
+    use std::sync::atomic::Ordering;
+    *DISPLAY_NAME_OVERRIDE.lock() = (!name.is_empty()).then(|| name.to_owned());
+    let name = display_name();
+    let notifier = NOTIFIER.load(Ordering::Relaxed);
+    let hwnds = LABELED.lock().clone();
+    for hwnd in hwnds {
+        let Ok(store) = store_of(hwnd) else {
+            continue;
+        };
+        let Some(value) = crate::windows::jumplist::string_variant(&name) else {
+            continue;
+        };
+        let key = if hwnd == notifier {
+            PKEY_AppUserModel_ID
+        } else {
+            PKEY_AppUserModel_RelaunchDisplayNameResource
+        };
+        // SAFETY: a COM call on the window's store; key and value outlive it.
+        if let Err(err) = unsafe { store.SetValue(&raw const key, &raw const value) } {
+            log::debug!("window {hwnd:#x}: display name not updated: {err}");
+        }
+    }
+}
 
 /// The window properties Arke sets, the ID first.
 const KEYS: [PROPERTYKEY; 4] = [
@@ -167,7 +209,8 @@ pub fn label_window(window: WindowRef, id: &str, exe: &Path) {
     let texts = [
         id.to_owned(),
         relaunch_command(exe),
-        DISPLAY_NAME.to_owned(),
+        // FORK(branding)
+        display_name(),
         icon_resource(exe),
     ];
     for ((key, text), name) in KEYS.iter().zip(texts).zip(KEY_NAMES) {
@@ -197,14 +240,19 @@ pub(crate) fn name_notifier(hwnd: isize) {
         return;
     }
     let result = store_of(hwnd).and_then(|store| {
-        let value = crate::windows::jumplist::string_variant(DISPLAY_NAME)
+        // FORK(branding)
+        let value = crate::windows::jumplist::string_variant(&display_name())
             .ok_or_else(|| windows::core::Error::from(E_OUTOFMEMORY))?;
         let key = PKEY_AppUserModel_ID;
         // SAFETY: a COM call on the window's store; key and value outlive it.
         unsafe { store.SetValue(&raw const key, &raw const value) }
     });
     match result {
-        Ok(()) => LABELED.lock().push(hwnd),
+        Ok(()) => {
+            // FORK(branding)
+            NOTIFIER.store(hwnd, std::sync::atomic::Ordering::Relaxed);
+            LABELED.lock().push(hwnd);
+        }
         Err(err) => log::info!("notifications go by Arke's AppUserModelID: {err}"),
     }
 }
@@ -219,6 +267,13 @@ pub fn forget_window(hwnd: isize) {
         };
         labeled.swap_remove(at);
     }
+    // FORK(branding)
+    let _ = NOTIFIER.compare_exchange(
+        hwnd,
+        0,
+        std::sync::atomic::Ordering::Relaxed,
+        std::sync::atomic::Ordering::Relaxed,
+    );
     let Ok(store) = store_of(hwnd) else {
         return;
     };
@@ -671,5 +726,14 @@ mod tests {
             "never the resident process's flags"
         );
         assert_eq!(icon_resource(exe), r"C:\Program Files\Arke\arke.exe,0");
+    }
+
+    // FORK(branding)
+    #[test]
+    fn fork_display_name_defaults_to_arke_and_respects_override() {
+        assert_eq!(display_name_for(None), "Arke");
+        assert_eq!(display_name_for(Some("")), "Arke");
+        assert_eq!(display_name_for(Some("My Arke")), "My Arke");
+        assert_eq!(display_name_for(Some("Arke")), "Arke");
     }
 }

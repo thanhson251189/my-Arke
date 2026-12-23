@@ -44,7 +44,8 @@ use crate::assets::Icon;
 use crate::media::MenuIcon;
 use crate::shell::{Access, ShellMenuEntry};
 
-mod access;
+// FORK(copy-names, copy-by-list, rename-by-list): widened for `fork::menu`.
+pub(crate) mod access;
 mod archive;
 mod build;
 mod commands;
@@ -496,7 +497,8 @@ pub(crate) fn show_keys(entries: &mut [MenuEntry], cx: &App) {
     }
 }
 
-fn decorate(entries: &mut [MenuEntry]) {
+// FORK(copy-names, copy-by-list, rename-by-list): widened for `fork::menu`.
+pub(crate) fn decorate(entries: &mut [MenuEntry]) {
     drop_shadowed_button_keys(entries);
     for entry in entries {
         match entry {
@@ -692,7 +694,8 @@ impl Label {
 }
 
 /// `text` as the row `name` of the `access.*` letters.
-fn lab(name: &'static str, text: impl Into<SharedString>) -> Label {
+// FORK(copy-names, copy-by-list, rename-by-list): widened for `fork::menu`.
+pub(crate) fn lab(name: &'static str, text: impl Into<SharedString>) -> Label {
     Label {
         text: text.into(),
         name: Some(name),
@@ -752,7 +755,8 @@ fn action(label: impl Into<Label>, command: MenuCommand, enabled: bool) -> MenuI
     }
 }
 
-fn item(
+// FORK(copy-names, copy-by-list, rename-by-list): widened for `fork::menu`.
+pub(crate) fn item(
     label: impl Into<Label>,
     shortcut: Option<&'static str>,
     command: MenuCommand,

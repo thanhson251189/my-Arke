@@ -490,7 +490,8 @@ fn asset_extension(name: &str) -> &'static str {
 
 /// Where `target` downloads to until it is complete: `arke-0.5.0.part` for `arke-0.5.0.exe`,
 /// `arke-0.5.0-linux-x86_64.part` for `arke-0.5.0-linux-x86_64.tar.gz`.
-fn part_path(target: &Path) -> PathBuf {
+// FORK(updater): widened for `fork::updater` background cleanup.
+pub(crate) fn part_path(target: &Path) -> PathBuf {
     let name = target
         .file_name()
         .map_or_default(|n| n.to_string_lossy().into_owned());
@@ -1420,49 +1421,12 @@ pub(crate) fn checked(
     });
 }
 
-// FORK(updater): messages sent by the manual download thread so cancellation cleanup runs on the
-// UI thread only while updates are still disallowed (never racing a newer download).
-enum ManualDownloadMsg {
-    Progress(u64, u64),
-    Done(Result<PathBuf, UpdateError>),
-    Canceled(Option<PathBuf>),
-}
-
-// FORK(updater): deletes a canceled manual download's files only when updates are still disallowed,
-// so an old stalled thread cannot remove files belonging to a newer download started after
-// re-enabling.
-fn cleanup_canceled_manual_download(
-    dir: &Path,
-    exe_name: &str,
-    finished: Option<&Path>,
-    source_allowed_now: bool,
-) {
-    if source_allowed_now {
-        return;
-    }
-    if let Some(path) = finished {
-        remove_download(path);
-    }
-    let _ = std::fs::remove_file(part_path(&dir.join(exe_name)));
-}
-
-// FORK(updater): handles a canceled manual download on the UI thread, cleaning up only while
-// updates are still disallowed.
-fn finish_canceled_manual_download(exe_name: &str, finished: Option<&Path>, cx: &mut App) {
-    if crate::fork::updater::source_allowed(cx) {
-        return;
-    }
-    if let Some(dir) = updates_dir() {
-        // Never pass a swapped-in `current_exe()` to `remove_download`.
-        let finished = finished.filter(|p| p.parent() == Some(dir.as_path()));
-        cleanup_canceled_manual_download(&dir, exe_name, finished, false);
-    }
-    UpdateState::set(cx, UpdateState::Idle);
-}
-
 /// Download and swap in the new version in the background; progress and result go to
 /// [`UpdateState`].
 pub(crate) fn start_download(release: Release, cx: &mut App) {
+    use crate::fork::updater::{
+        ManualDownloadMsg, begin_manual_download, discard_canceled_manual_download,
+    };
     // FORK(updater)
     if !crate::fork::updater::source_allowed(cx) {
         UpdateState::set(cx, UpdateState::Idle);
@@ -1470,9 +1434,8 @@ pub(crate) fn start_download(release: Release, cx: &mut App) {
     }
     // Chosen by hand: a background download or its next try stops.
     crate::update_quiet::stop(cx);
-    // FORK(updater): cancel signal for the manual download thread when `fork_updater` turns off.
-    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    crate::update_quiet::track_manual_download(std::sync::Arc::clone(&stop), cx);
+    // FORK(updater): cancel flag and generation token managed inside `fork::updater`.
+    let (stop, _generation, token) = begin_manual_download(cx);
     let stop_bg = std::sync::Arc::clone(&stop);
     UpdateState::set(
         cx,
@@ -1508,7 +1471,13 @@ pub(crate) fn start_download(release: Release, cx: &mut App) {
                 let canceled = stop.load(std::sync::atomic::Ordering::Relaxed) || !allowed;
                 match message {
                     ManualDownloadMsg::Canceled(finished) => {
-                        finish_canceled_manual_download(&release.exe_name, finished.as_deref(), cx);
+                        discard_canceled_manual_download(
+                            release.exe_name.clone(),
+                            finished,
+                            None,
+                            token,
+                            cx,
+                        );
                         true
                     }
                     ManualDownloadMsg::Progress(got, total) => {
@@ -1516,7 +1485,6 @@ pub(crate) fn start_download(release: Release, cx: &mut App) {
                             if !allowed {
                                 UpdateState::set(cx, UpdateState::Idle);
                             }
-                            // Wait for `Canceled` so the `.part` handle is closed before cleanup.
                             return false;
                         }
                         UpdateState::set(cx, UpdateState::Downloading(release.clone(), got, total));
@@ -1524,8 +1492,18 @@ pub(crate) fn start_download(release: Release, cx: &mut App) {
                     }
                     ManualDownloadMsg::Done(result) => {
                         if canceled {
-                            let finished = result.as_ref().ok().map(PathBuf::as_path);
-                            finish_canceled_manual_download(&release.exe_name, finished, cx);
+                            let (finished_setup, installed_exe) = match result.ok() {
+                                Some(path) if is_setup(&path) => (Some(path), None),
+                                Some(path) => (None, Some(path)),
+                                None => (None, None),
+                            };
+                            discard_canceled_manual_download(
+                                release.exe_name.clone(),
+                                finished_setup,
+                                installed_exe,
+                                token,
+                                cx,
+                            );
                             return true;
                         }
                         match result {
@@ -1608,17 +1586,26 @@ pub(crate) fn release_setup() {
 fn run_setup(exe: &Path, cx: &mut App) {
     use crate::update_quiet::Host as _;
     use std::sync::atomic::Ordering;
+    // FORK(updater)
+    if !crate::fork::updater::source_allowed(cx) {
+        return;
+    }
     if SETUP_RUNNING.swap(true, Ordering::SeqCst) {
         return;
     }
+    let allowed = crate::fork::updater::allowed_flag(cx);
     let per_user = crate::update_quiet::RealHost.installs_silently();
     let exe = exe.to_path_buf();
     // Checking reads the whole installer: not on the UI thread.
     let (tx, rx) = flume::bounded(1);
     crate::explorer::spawn_thread("update-setup-start", move || {
         let started = check_download(&exe).and_then(|checked| {
+            // FORK(updater): re-check toggle after signature verification before launching setup.
+            if !allowed.load(Ordering::SeqCst) {
+                return Ok(None);
+            }
             let child = setup_command(&exe, per_user).arg(SETUP_LAUNCH).spawn()?;
-            Ok((child, checked))
+            Ok(Some((child, checked)))
         });
         let _ = tx.send(started);
     });
@@ -1627,7 +1614,16 @@ fn run_setup(exe: &Path, cx: &mut App) {
             return;
         };
         cx.update(|cx| match started {
-            Ok((child, checked)) => watch_setup(child, Some(checked), cx),
+            Ok(Some((child, checked))) => {
+                if crate::fork::updater::source_allowed(cx) {
+                    watch_setup(child, Some(checked), cx);
+                } else {
+                    SETUP_RUNNING.store(false, Ordering::SeqCst);
+                }
+            }
+            Ok(None) => {
+                SETUP_RUNNING.store(false, Ordering::SeqCst);
+            }
             Err(e) => {
                 SETUP_RUNNING.store(false, Ordering::SeqCst);
                 UpdateState::set(cx, UpdateState::Failed(e.to_string()));
@@ -3025,31 +3021,5 @@ mod tests {
         assert!(!setup_install_at(&exe));
         std::fs::write(dir.join(SETUP_UNINSTALLER), b"").unwrap();
         assert!(setup_install_at(&exe));
-    }
-
-    // FORK(updater)
-    #[test]
-    fn fork_canceled_manual_download_cleanup_only_deletes_while_disabled() {
-        let tmp_dir = tempfile::tempdir().unwrap();
-        let dir = tmp_dir.path();
-        let name = "arke-0.14.1-my.4.exe";
-        let exe = dir.join(name);
-        let sig = signature_path(&exe);
-        let part = part_path(&exe);
-        std::fs::write(&exe, b"bin").unwrap();
-        std::fs::write(&sig, b"sig").unwrap();
-        std::fs::write(&part, b"part").unwrap();
-
-        // Updates were re-enabled: stale cancellation must keep all files intact.
-        cleanup_canceled_manual_download(dir, name, Some(&exe), true);
-        assert!(exe.exists());
-        assert!(sig.exists());
-        assert!(part.exists());
-
-        // Updates are still disabled: all three files are removed.
-        cleanup_canceled_manual_download(dir, name, Some(&exe), false);
-        assert!(!exe.exists());
-        assert!(!sig.exists());
-        assert!(!part.exists());
     }
 }

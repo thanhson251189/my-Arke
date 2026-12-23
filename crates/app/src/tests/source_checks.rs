@@ -1764,6 +1764,12 @@ const NOT_DRAWN: &[(&str, &str)] = &[
         "explorer/dnd.rs PendingDragOut",
         "what a drag hands to Windows; never drawn",
     ),
+    // FORK(updater)
+    (
+        "fork/updater.rs ManualDownload",
+        "cancel flag, generation counter, and allowed flag for manual update downloads; nothing \
+         draws from it",
+    ),
     (
         "explorer/dnd.rs RightDrag",
         "a drag; GPUI refreshes the window on every move of a drag",

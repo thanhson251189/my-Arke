@@ -990,10 +990,15 @@ fn fork_updater_toggle_off_cancels_background_download_and_blocks_apply(cx: &mut
     assert!(!cx.update(|_, cx| UpdateState::has_news(cx)));
     assert!(!drawn(cx, "update-badge-restart"));
 
-    // Late report from the cancelled download must not transition back to Ready.
-    host.report(Report::Done(Ok(downloaded("0.14.1-my.4"))));
+    // Late report from the cancelled download must be discarded and stay Idle.
+    let late = downloaded("0.14.1-my.4");
+    host.report(Report::Done(Ok(late.clone())));
     cx.run_until_parked();
     assert_eq!(state(cx), UpdateState::Idle);
+    assert!(
+        host.discarded.lock().contains(&late),
+        "late finished file must be discarded when fork_updater is off"
+    );
 
     // Turning it back on starts a fresh check immediately.
     cx.update(|_, cx| {
@@ -1031,13 +1036,29 @@ fn fork_updater_toggle_off_cancels_background_download_and_blocks_apply(cx: &mut
     assert_eq!(state(cx), UpdateState::Idle);
     assert!(!cx.update(|_, cx| UpdateState::has_news(cx)));
 
-    // Manual download cancel flag is signaled when `fork_updater` turns off.
-    let manual_stop = Arc::new(AtomicBool::new(false));
+    // `restart_when_done` refuses to run while `fork_updater` is off.
+    let ran = Arc::new(AtomicBool::new(false));
+    let ran_cb = Arc::clone(&ran);
     cx.update(|_, cx| {
+        update_quiet::restart_when_done(move |_| ran_cb.store(true, Ordering::Relaxed), cx);
+    });
+    assert!(!ran.load(Ordering::Relaxed));
+
+    // Manual download cancel flag is signaled when `fork_updater` turns off, keeping the
+    // generation token intact so background cleanup runs; re-enabling bumps the token so stale
+    // cleanup threads cannot delete a newer download's files.
+    let (manual_stop, generation, token) = cx.update(|_, cx| {
         SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.fork_updater = true, cx));
-        update_quiet::track_manual_download(Arc::clone(&manual_stop), cx);
+        let handle = crate::fork::updater::begin_manual_download(cx);
         SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.fork_updater = false, cx));
         crate::fork::updater::on_toggle(cx);
+        handle
     });
     assert!(manual_stop.load(Ordering::Relaxed));
+    assert_eq!(generation.load(Ordering::SeqCst), token);
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| s.update(|st| st.fork_updater = true, cx));
+        crate::fork::updater::on_toggle(cx);
+    });
+    assert_ne!(generation.load(Ordering::SeqCst), token);
 }

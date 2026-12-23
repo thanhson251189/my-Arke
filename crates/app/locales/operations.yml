@@ -5749,7 +5749,7 @@ fork.copy_list_select_only:
   pl: "Tylko zaznacz"
   uk: "Лише вибрати"
 fork.copy_list_select_and_copy:
-  en: "Select & Copy"
+  en: "Select & copy"
   zh-TW: "選取並複製"
   zh-CN: "选择并复制"
   de: "Auswählen & kopieren"

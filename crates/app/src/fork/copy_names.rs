@@ -10,7 +10,9 @@ use std::sync::Arc;
 
 use arke_core::path::shown_name;
 
-use crate::explorer::{AppEvent, spawn_thread};
+use crate::explorer::AppEvent;
+use crate::fork::list_dialog::copy_text_background;
+use crate::fork::names::file_stem;
 use crate::settings::SettingsStore;
 use crate::shell::Shell;
 
@@ -31,15 +33,10 @@ pub(crate) fn text(targets: &[(PathBuf, bool)], basenames: bool) -> String {
 /// The name "Copy name(s)" (`basename` false) or "Copy basename(s)" copies for one target.
 fn name_of(path: &Path, is_dir: bool, basename: bool) -> String {
     let name = shown_name(path);
-    if !basename || is_dir {
+    if !basename {
         return name;
     }
-    // `file_stem` drops the last extension only (`archive.tar.gz` -> `archive.tar`) and keeps
-    // names that have none, hidden files like `.gitignore` included.
-    match Path::new(&name).file_stem() {
-        Some(stem) => stem.to_string_lossy().into_owned(),
-        None => name,
-    }
+    file_stem(&name, is_dir)
 }
 
 /// Copies the names of `targets` to the clipboard off the UI thread (the clipboard can block),
@@ -55,15 +52,13 @@ pub(crate) fn copy(
         return;
     }
     let count = targets.len();
-    let shell = Arc::clone(shell);
-    let tx = tx.clone();
-    spawn_thread("copy-names", move || {
-        let result = shell
-            .set_clipboard_text(&text)
-            .map(|()| tn!("fork.names_copied", count).into_owned())
-            .map_err(|e| e.to_string());
-        let _ = tx.send(AppEvent::Notice(result));
-    });
+    copy_text_background(
+        "copy-names",
+        shell,
+        tx,
+        text,
+        tn!("fork.names_copied", count).into_owned(),
+    );
 }
 
 #[cfg(test)]

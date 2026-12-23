@@ -20,7 +20,8 @@ use gpui::{
     SharedString, Subscription, Task, UniformListScrollHandle, Window, actions, prelude::*, px,
 };
 
-mod menu;
+// FORK(copy-names, copy-by-list, rename-by-list): widened for `fork::menu`.
+pub(crate) mod menu;
 #[cfg(test)]
 pub(crate) use menu::forget_absent as forget_absent_pins;
 #[cfg(test)]
@@ -1229,11 +1230,14 @@ pub(crate) struct Explorer {
     /// The confirmation dialog, open or fading out (`confirm.rs` keeps it).
     pub(crate) confirm_dialog: confirm::ConfirmDialog,
     // FORK(copy-by-list)
-    /// Open "Copy by list…" dialog state for this pane, if any.
-    pub(crate) fork_copy_list: Option<crate::fork::copy_by_list::dialog::CopyByListState>,
+    /// Open or fading-out "Copy by list…" dialog state for this pane.
+    pub(crate) fork_copy_list:
+        crate::fork::list_dialog::DialogSlot<crate::fork::copy_by_list::dialog::CopyByListState>,
     // FORK(rename-by-list)
-    /// Open "Rename by list…" dialog state for this pane, if any.
-    pub(crate) fork_rename_list: Option<crate::fork::rename_by_list::dialog::RenameByListState>,
+    /// Open or fading-out "Rename by list…" dialog state for this pane.
+    pub(crate) fork_rename_list: crate::fork::list_dialog::DialogSlot<
+        crate::fork::rename_by_list::dialog::RenameByListState,
+    >,
     /// Items a recycle left because they are too big for the Recycle Bin (or, off Windows, have
     /// no trash where they are), waiting to be asked about with why (the dialog needs a Window;
     /// asked during render, once no other dialog is open).
@@ -1642,9 +1646,9 @@ impl Explorer {
             renders: 0,
             confirm_dialog: confirm::ConfirmDialog::new(),
             // FORK(copy-by-list)
-            fork_copy_list: None,
+            fork_copy_list: crate::fork::list_dialog::DialogSlot::default(),
             // FORK(rename-by-list)
-            fork_rename_list: None,
+            fork_rename_list: crate::fork::list_dialog::DialogSlot::default(),
             too_big_ask: None,
             redirect_ask: None,
             admin_ask: None,

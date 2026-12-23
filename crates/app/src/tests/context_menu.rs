@@ -863,6 +863,7 @@ fn the_lists_menus_show_a_key_only_on_the_rows_that_always_had_one(cx: &mut Test
     );
 }
 
+// FORK(copy-names, copy-by-list, rename-by-list)
 /// Returns `(command, glyph)` for every item inside the "Name & list" fork submenu (asserting it
 /// carries `Icon::Bolt` and sits right under "Copy path" when present).
 fn fork_submenu_items(
@@ -1055,10 +1056,10 @@ fn fork_copy_by_list_selects_and_copies_matched_files(cx: &mut TestAppContext) {
         shell.clipboard_text.lock().as_deref() == Some("missing.pdf")
     });
 
-    // "Select & Copy" closes the dialog, selects matched items, and puts them on the file clipboard.
+    // "Select & copy" closes the dialog, selects matched items, and puts them on the file clipboard.
     *shell.clipboard.lock() = None;
     click_id(cx, "fork-copy-list-ok");
-    assert!(view.update(cx, |v, _| v.fork_copy_list.is_none()));
+    assert!(view.update(cx, |v, _| !v.fork_copy_list.is_open()));
     assert_eq!(
         view.update(cx, |v, _| selected_names(v)),
         vec!["abc.pdf", "def.pdf"]
@@ -1084,7 +1085,7 @@ fn fork_copy_by_list_selects_and_copies_matched_files(cx: &mut TestAppContext) {
     click_id(cx, "fork-copy-list-paste");
     click_id(cx, "fork-copy-list-no-ext");
     click_id(cx, "fork-copy-list-select");
-    assert!(view.update(cx, |v, _| v.fork_copy_list.is_none()));
+    assert!(view.update(cx, |v, _| !v.fork_copy_list.is_open()));
     assert_eq!(
         view.update(cx, |v, _| selected_names(v)),
         vec!["v1.2", "abc.pdf"]
@@ -1173,7 +1174,7 @@ fn fork_rename_by_list_validates_and_renames_matched_files(cx: &mut TestAppConte
 
     // Applying runs `b.pdf -> d.pdf` before `a.pdf -> b.pdf` via `FileOp::RenameMany`.
     click_id(cx, "fork-rename-list-ok");
-    assert!(view.update(cx, |v, _| v.fork_rename_list.is_none()));
+    assert!(view.update(cx, |v, _| !v.fork_rename_list.is_open()));
     wait_shell("rename many", || !shell.ops().is_empty());
     assert_eq!(
         shell.ops(),
@@ -1242,9 +1243,9 @@ fn fork_dialogs_own_the_keyboard(cx: &mut TestAppContext) {
         let is_open = |view: &Entity<Explorer>, cx: &mut VisualTestContext| {
             view.update(cx, |v, _| {
                 if open == "copy" {
-                    v.fork_copy_list.is_some()
+                    v.fork_copy_list.is_open()
                 } else {
-                    v.fork_rename_list.is_some()
+                    v.fork_rename_list.is_open()
                 }
             })
         };
@@ -1270,5 +1271,115 @@ fn fork_dialogs_own_the_keyboard(cx: &mut TestAppContext) {
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();
         assert!(!is_open(&view, cx), "Esc closes the {open} dialog");
+    }
+}
+
+/// FORK(rename-by-list): quick filters must not hide existing collision targets from rename
+/// validation, and hidden sources must still resolve against the full folder.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn fork_rename_by_list_checks_collisions_across_filtered_out_entries(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\qf", vec![file("alpha.txt", 1), file("beta.txt", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, fs, Arc::clone(&shell), r"C:\qf");
+    wait_until(cx, &view, "load", loaded(r"C:\qf"));
+    cx.dispatch_action(FocusFilter);
+    cx.simulate_input("alpha");
+    view.update(cx, |v, _| {
+        assert_eq!(view_names(v), ["alpha.txt"]);
+    });
+    view.update_in(cx, Explorer::open_rename_by_list);
+    cx.run_until_parked();
+    let click_id = |cx: &mut VisualTestContext, id: &'static str| {
+        let at = cx
+            .debug_bounds(id)
+            .unwrap_or_else(|| panic!("{id} should be drawn"))
+            .center();
+        cx.simulate_click(at, gpui::Modifiers::none());
+        cx.run_until_parked();
+    };
+    // First test colliding into the filtered-out `beta.txt` alone: must be refused (`TargetExists`).
+    cx.update(|_, cx| {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+            "alpha.txt\tbeta.txt\r\n".to_owned(),
+        ));
+    });
+    click_id(cx, "fork-rename-list-paste");
+    click_id(cx, "fork-rename-list-ok");
+    assert!(
+        shell.ops().is_empty(),
+        "collision against filtered-out beta.txt must be blocked"
+    );
+    assert!(
+        view.update(cx, |v, _| v.fork_rename_list.is_open()),
+        "dialog stays open when nothing is valid to rename"
+    );
+
+    // Then paste the full chain including filtered-out `beta.txt`: both resolve and rename safely.
+    cx.update(|_, cx| {
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(
+            "alpha.txt\tbeta.txt\r\nbeta.txt\tgamma.txt\r\n".to_owned(),
+        ));
+    });
+    click_id(cx, "fork-rename-list-paste");
+    click_id(cx, "fork-rename-list-ok");
+    wait_shell("rename many", || !shell.ops().is_empty());
+    assert_eq!(
+        shell.ops(),
+        vec![FileOp::RenameMany {
+            items: vec![
+                (PathBuf::from(r"C:\qf\beta.txt"), "gamma.txt".to_owned()),
+                (PathBuf::from(r"C:\qf\alpha.txt"), "beta.txt".to_owned()),
+            ],
+        }]
+    );
+}
+
+/// FORK(copy-by-list, rename-by-list): if the pane moves to another folder while a dialog is
+/// open, pasting closes the dialog immediately instead of previewing the new folder.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn fork_dialogs_close_on_paste_after_pane_moved(cx: &mut TestAppContext) {
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\src", vec![file("a.txt", 1)]);
+    fs.insert_dir(r"C:\dst", vec![file("b.txt", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, fs, Arc::clone(&shell), r"C:\src");
+    wait_until(cx, &view, "load src", loaded(r"C:\src"));
+    for (open, paste_id) in [
+        ("copy", "fork-copy-list-paste"),
+        ("rename", "fork-rename-list-paste"),
+    ] {
+        view.update_in(cx, |v, window, cx| {
+            if open == "copy" {
+                v.open_copy_by_list(window, cx);
+            } else {
+                v.open_rename_by_list(window, cx);
+            }
+        });
+        cx.run_until_parked();
+        view.update(cx, |v, cx| {
+            v.navigate(PathBuf::from(r"C:\dst"), arke_core::NavKind::New, cx);
+        });
+        wait_until(cx, &view, "load dst", loaded(r"C:\dst"));
+        cx.update(|_, cx| {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string("b.txt\tc.txt".to_owned()));
+        });
+        let at = cx.debug_bounds(paste_id).expect("paste button").center();
+        cx.simulate_click(at, gpui::Modifiers::none());
+        cx.run_until_parked();
+        let still_open = view.update(cx, |v, _| {
+            if open == "copy" {
+                v.fork_copy_list.is_open()
+            } else {
+                v.fork_rename_list.is_open()
+            }
+        });
+        assert!(!still_open, "{open} dialog should close after pane moved");
+        view.update(cx, |v, cx| {
+            v.navigate(PathBuf::from(r"C:\src"), arke_core::NavKind::New, cx);
+        });
+        wait_until(cx, &view, "load src again", loaded(r"C:\src"));
     }
 }

@@ -8,11 +8,16 @@
   `AppUserModelID` giữ nguyên để giữ dữ liệu cũ và đảm bảo tự cập nhật trơn tru.
 
 - Cách chạy:
-  - Giao diện (runtime): `fork::branding::app_name(cx)` và `fork::branding::window_title_for(prefix, cx)`
-    đọc công tắc `Settings::fork_branding` (mặc định `true`). Khi tắt, tiêu đề cửa sổ và tiêu đề
-    trang About quay về `"Arke"` như bản gốc.
+  - Giao diện & nền tảng (runtime): `fork::branding::app_name(cx)` và
+    `fork::branding::window_title_for(prefix, cx)` đọc công tắc `Settings::fork_branding` (mặc định
+    `true`). `fork::branding::follow(&store, cx)` đồng bộ tên này xuống `platform::tray::set_display_name`
+    và `platform::sys::set_taskbar_display_name` ngay khi mở app và mỗi khi công tắc đổi. Khi tắt,
+    tiêu đề cửa sổ, About, khay hệ thống và `PKEY_AppUserModel_RelaunchDisplayNameResource` đều quay
+    về `"Arke"` như bản gốc.
   - Tài nguyên Windows (compile-time): `build.rs` đọc `ARKE_APP_NAME` (mặc định `"My Arke"`) và điền
-    vào `@APP_NAME@` trong `arke.rc`.
+    vào `@APP_NAME@` trong `arke.rc`. Khi build kênh non-fork qua `cargo xtask build stable|rc|nightly`,
+    `xtask` truyền tường minh `ARKE_APP_NAME=Arke` và `/DAppName=Arke` `/DAppRepo=Koimsurai/Arke` để
+    không rơi vào fallback `"My Arke"`.
   - Bộ cài Windows: `installer/arke.iss` dùng biến `AppName` (mặc định `"My Arke"`) và `AppRepo`
     (mặc định `"thanhson251189/my-Arke"`).
 
@@ -45,8 +50,12 @@
     `fork.setting_branding_desc` (đủ 15 ngôn ngữ).
   - `crates/app/arke.rc` và `crates/app/build.rs` — thay `FileDescription` / `ProductName` bằng
     `@APP_NAME@` từ `ARKE_APP_NAME` (mặc định `"My Arke"`).
-  - `crates/platform/src/windows/tray.rs` — tiêu đề cửa sổ thông điệp và tooltip khay hệ thống.
-  - `crates/platform/src/windows/app_id.rs` — `DISPLAY_NAME = "My Arke"`.
+  - `crates/platform/src/windows/tray.rs` — `DISPLAY_NAME` động + `set_display_name` cập nhật
+    tiêu đề cửa sổ thông điệp và tooltip khay hệ thống (mặc định `"Arke"` khi tắt).
+  - `crates/platform/src/windows/app_id.rs` — giữ `DISPLAY_NAME = "Arke"`, thêm
+    `DISPLAY_NAME_OVERRIDE` + `NOTIFIER` + `set_display_name`.
+  - `crates/app/src/lib.rs`, `crates/app/src/platform/{tray,sys,windows}.rs` — nối
+    `fork::branding::follow(&store, cx)` xuống tầng platform.
   - `installer/arke.iss` — `AppName`, `AppVerName`, `VersionInfoProductName`,
     `VersionInfoDescription`, `UninstallDisplayName`, shortcut và mô tả `[Run]`.
   - `crates/app/src/tests/page_filter.rs`, `crates/app/src/tests/place_names.rs`,

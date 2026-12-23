@@ -618,6 +618,10 @@ fn app_main(mut args: Args) {
             cx,
         );
         follow_language_setting(&store, cx);
+        // FORK(branding): keeps platform tray and taskbar names aligned with `fork_branding`.
+        fork::branding::follow(&store, cx);
+        // FORK(updater): reacts to external `settings.json` changes to `fork_updater`.
+        fork::updater::follow(&store, cx);
         follow_update_route(&store, cx);
         let remotes = remote_shell::start(&store, cx);
         let system: Arc<dyn shell::Shell> = Arc::new(SystemShell);

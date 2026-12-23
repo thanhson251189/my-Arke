@@ -15,10 +15,12 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "Arke contributors"
+      // FORK(branding)
       VALUE "FileDescription", "@APP_NAME@"
       VALUE "FileVersion", "@VERSION@"
       VALUE "InternalName", "arke"
       VALUE "OriginalFilename", "arke.exe"
+      // FORK(branding)
       VALUE "ProductName", "@APP_NAME@"
       VALUE "ProductVersion", "@VERSION@"
     END

@@ -6,12 +6,12 @@
 
 pub(crate) mod dialog;
 
-use std::collections::{BTreeSet, HashMap};
-use std::path::Path;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use arke_core::entry::Entry;
 
+use crate::fork::names::{NameIndex, entry_name, strip_outer_quotes};
 use crate::settings::SettingsStore;
 
 /// Whether the switch in Settings › Context menu is on.
@@ -52,11 +52,7 @@ pub(crate) fn parse_names(raw: &str) -> Vec<String> {
     let mut seen = BTreeSet::new();
     let mut names = Vec::new();
     for line in raw.lines() {
-        let mut trimmed = line.trim();
-        if trimmed.len() >= 2 && trimmed.starts_with('"') && trimmed.ends_with('"') {
-            trimmed = trimmed[1..trimmed.len() - 1].trim();
-        }
-        let trimmed = entry_name(trimmed);
+        let trimmed = entry_name(strip_outer_quotes(line));
         if trimmed.is_empty() {
             continue;
         }
@@ -68,30 +64,6 @@ pub(crate) fn parse_names(raw: &str) -> Vec<String> {
     names
 }
 
-/// The name part of a pasted line. Both separators are cut, so paths from "Copy as path" (quoted,
-/// `\` or `/`) compare against the folder's names; a trailing separator leaves nothing.
-fn entry_name(line: &str) -> &str {
-    let at = line
-        .char_indices()
-        .filter(|&(_, c)| c == '/' || c == '\\')
-        .map(|(ix, _)| ix + 1)
-        .max();
-    at.map_or(line, |at| &line[at..])
-}
-
-/// Returns the comparison stem for `entry`: folders keep their whole leaf name (dots included),
-/// while files drop only their last extension (`archive.tar.gz` -> `archive.tar`).
-fn stem_of(entry: &Entry) -> String {
-    let leaf = arke_core::tree::leaf(&entry.name);
-    if entry.is_dir_like() {
-        return leaf.to_owned();
-    }
-    match Path::new(leaf).file_stem() {
-        Some(stem) => stem.to_string_lossy().into_owned(),
-        None => leaf.to_owned(),
-    }
-}
-
 /// Matches parsed `queries` against `entries`.
 ///
 /// Exact leaf-name matches (case-insensitive) always win. When `match_without_ext` is true and a
@@ -101,38 +73,14 @@ pub(crate) fn match_entries(
     entries: &[Entry],
     match_without_ext: bool,
 ) -> MatchResult {
-    let mut exact_map: HashMap<String, Vec<usize>> = HashMap::new();
-    let mut stem_map: HashMap<String, Vec<usize>> = HashMap::new();
-
-    for (ix, entry) in entries.iter().enumerate() {
-        let leaf = arke_core::tree::leaf(&entry.name);
-        exact_map.entry(leaf.to_lowercase()).or_default().push(ix);
-        if match_without_ext {
-            stem_map
-                .entry(stem_of(entry).to_lowercase())
-                .or_default()
-                .push(ix);
-        }
-    }
-
+    let index = NameIndex::build(entries, match_without_ext);
     let mut rows = Vec::with_capacity(queries.len());
     let mut missing = Vec::new();
     let mut picked_indices = BTreeSet::new();
 
     for query in queries {
-        let key = query.to_lowercase();
-        let found = exact_map
-            .get(&key)
-            .filter(|list| !list.is_empty())
-            .or_else(|| {
-                match_without_ext
-                    .then(|| stem_map.get(&key))
-                    .flatten()
-                    .filter(|list| !list.is_empty())
-            });
-
-        if let Some(indices) = found {
-            let mut unique = indices.clone();
+        if let Some(indices) = index.lookup(query, match_without_ext) {
+            let mut unique = indices.to_vec();
             unique.sort_unstable();
             unique.dedup();
             let matched_names = unique

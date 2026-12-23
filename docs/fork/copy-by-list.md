@@ -8,7 +8,7 @@ present).
 
 When a folder holds hundreds or thousands of files and only a subset listed in a spreadsheet or text
 file needs to be copied, users paste that list into the dialog, verify matched vs missing items,
-and either **Select only** or **Select & Copy** the matched files onto the system clipboard.
+and either **Select only** or **Select & copy** the matched files onto the system clipboard.
 
 ## How it works
 
@@ -21,25 +21,30 @@ and either **Select only** or **Select & Copy** the matched files onto the syste
    file stems (`abc.pdf`, `abc.jpg`) while keeping folder names intact (`v1.2` matches only `v1.2`).
 4. Preview list shows matched items (`✓`) and missing items (`×`, labeled **Not found**).
    - **Copy missing** copies missing names back to the text clipboard (`\r\n`-separated).
-   - `ⓘ` button toggles a concise usage explanation.
-5. **Select only** selects matched items in folder order; **Select & Copy** selects them and calls
-   the existing `put_on_clipboard(false, cx)` flow. Confirming matches again against the folder as
-   it is now; if the pane moved to another folder while the dialog was open, the dialog closes
-   without applying. The cursor is resolved by name, not by the paste-time index.
+   - `ⓘ` button toggles a concise usage explanation and shows a hover tooltip.
+5. **Select only** selects matched items in folder order; **Select & copy** selects them and calls
+   the existing `put_on_clipboard(false, cx)` flow (matching runs against `self.view()`, the same
+   list `selected_targets()` reads when copying). Any paste, option toggle, or confirm first checks
+   that the pane is still on the folder where the dialog opened; if it moved, the dialog closes
+   immediately without previewing or applying. Dismissing via Esc, Cancel, or clicking outside
+   fades out via `motion::Leaving`.
 
 ## New files
 
 - `crates/app/src/fork/copy_by_list.rs` — toggle lookup, clipboard name parsing (`parse_names`),
   case-insensitive exact & stem matching (`match_entries`), unit tests.
 - `crates/app/src/fork/copy_by_list/dialog.rs` — dialog state, keyboard bindings, `Explorer`
-  handlers, and GPUI dialog UI built strictly with `arke_ui::components` and `theme::*`.
+  handlers, and GPUI dialog UI built strictly with `arke_ui::components`, `theme::*`, and
+  `fork::list_dialog`.
+- `crates/app/src/fork/names.rs` & `crates/app/src/fork/list_dialog.rs` — shared helpers across
+  fork name/list tools.
 
 ## Hooks (marked `// FORK(copy-by-list)` or `// FORK(copy-by-list, rename-by-list)`)
 
 - `crates/app/src/fork.rs` — `pub(crate) mod copy_by_list;` and `Explorer::fork_dialog_open`
   (shared with rename-by-list, marked `FORK(copy-by-list, rename-by-list)`).
-- `crates/app/src/explorer.rs` — `bind_keys`, `fork_copy_list` field and `None` initializer,
-  `events_tx` and `list_focus` widened to `pub(crate)`.
+- `crates/app/src/explorer.rs` — `bind_keys`, `fork_copy_list` (`DialogSlot<CopyByListState>`)
+  initialized with `DialogSlot::default()`, `events_tx` and `list_focus` widened to `pub(crate)`.
 - `crates/app/src/explorer/selection.rs` — `scroll_to_index` widened to `pub(crate)`;
   `space_preview_action` and `on_list_key_down` also check `self.fork_dialog_open()`.
 - `crates/app/src/explorer/ops.rs` — `put_on_clipboard` widened to `pub(crate)`.
@@ -58,8 +63,9 @@ and either **Select only** or **Select & Copy** the matched files onto the syste
   and row (`fork-copy-by-list`).
 - `crates/app/locales/{menus,settings,operations}.yml` — strings in all 15 languages.
 - `crates/app/src/tests/keyboard_reach.rs` — `copy by list` dialog surface test.
-- `crates/app/src/tests/context_menu.rs` — `fork_copy_by_list_selects_and_copies_matched_files`
-  and `fork_dialogs_own_the_keyboard` (shared with rename-by-list).
+- `crates/app/src/tests/context_menu.rs` — `fork_copy_by_list_selects_and_copies_matched_files`,
+  `fork_dialogs_own_the_keyboard`, and `fork_dialogs_close_on_paste_after_pane_moved` (shared with
+  rename-by-list).
 
 ## Switch
 

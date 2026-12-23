@@ -10,6 +10,12 @@ pub(crate) use super::port::tray::{remove, set_takeover, set_update, set_visible
 #[cfg(windows)]
 pub(crate) use super::windows::tray::{remove, set_takeover, set_update, set_visible};
 
+// FORK(branding): updates tray window title and tooltip to match `fork_branding`.
+#[cfg(windows)]
+pub(crate) use super::windows::tray::set_display_name;
+#[cfg(not(windows))]
+pub(crate) fn set_display_name(_name: &str) {}
+
 // A notification of the system's (a title and a line of text), shown from the icon
 #[cfg(not(windows))]
 pub(crate) use super::unported::tray::notify;

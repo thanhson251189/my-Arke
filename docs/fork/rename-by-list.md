@@ -30,28 +30,35 @@ problem lines back out, and execute all valid renames as one undoable `FileOp::R
    - Topologically sorts safe chains (`a.txt → b.txt`, `b.txt → c.txt` executes `b.txt → c.txt`
      first).
    - Blocks true swap cycles (`a.txt → b.txt`, `b.txt → a.txt`) with **Swap cycle blocked**.
-   - The plan is recomputed against the folder as it is at the moment **Rename** is clicked, so
-     files that came or went while the dialog was open are checked again (a source now missing or
-     a target now taken is reported instead of applied). If the pane moved to another folder while
-     the dialog was open, the dialog closes without applying.
+   - The plan is computed against **all** entries of the current folder (`model.entries` plus any
+     expanded nested tree entries, matching `commit_batch_rename`), not just the quick-filtered
+     view, so files hidden by a quick filter still trigger `TargetExists` and resolve cleanly.
+   - Any paste, option toggle, or confirm first checks that the pane is still on the folder where
+     the dialog opened; if the pane moved, the dialog closes immediately without previewing or
+     applying. Dismissing via Esc, Cancel, or clicking outside fades out via `motion::Leaving`.
 5. **Copy issues** copies every invalid/blocked row as `old\tnew\treason` (tabs inside a cell, as in
    a bad line with extra columns, become spaces so every line keeps three columns).
-6. **`ⓘ`** toggles a concise explanation inside the dialog.
+6. **`ⓘ`** toggles a concise explanation inside the dialog and shows a hover tooltip.
 7. **Rename** runs valid rows via `Explorer::run_rename_many` (`FileOp::RenameMany`), so it runs in
    the background and supports single-step Undo.
 
 ## New files
 
-- `crates/app/src/fork/rename_by_list.rs` — toggle lookup, `parse_pairs`, `plan_renames`,
-  `format_issues`, unit tests.
+- `crates/app/src/fork/rename_by_list.rs` — toggle lookup, `parse_pairs`, `plan_renames` (using
+  `EntryKey` and `fork::names::*`), `format_issues`.
+- `crates/app/src/fork/rename_by_list/tests.rs` — unit tests.
 - `crates/app/src/fork/rename_by_list/dialog.rs` — dialog state, key bindings, `Explorer`
-  handlers, and GPUI dialog UI built strictly with `arke_ui::components` and `theme::*`.
+  handlers, and GPUI dialog UI built strictly with `arke_ui::components`, `theme::*`, and
+  `fork::list_dialog`.
+- `crates/app/src/fork/names.rs` & `crates/app/src/fork/list_dialog.rs` — shared helpers across
+  fork name/list tools.
 
 ## Hooks (marked `// FORK(rename-by-list)` or `// FORK(copy-by-list, rename-by-list)`)
 
 - `crates/app/src/fork.rs` — `pub(crate) mod rename_by_list;` and `Explorer::fork_dialog_open`
   (shared with copy-by-list, marked `FORK(copy-by-list, rename-by-list)`).
-- `crates/app/src/explorer.rs` — `bind_keys`, `fork_rename_list` field and `None` initializer.
+- `crates/app/src/explorer.rs` — `bind_keys`, `fork_rename_list` (`DialogSlot<RenameByListState>`)
+  initialized with `DialogSlot::default()`.
 - `crates/app/src/explorer/ops.rs` — `Explorer::run_rename_many`.
 - `crates/app/src/explorer/navigation.rs` — `refused_in_archive` widened to `pub(crate)`.
 - `crates/app/src/explorer/view.rs` — includes `self.render_rename_by_list(window, cx)` in
@@ -71,8 +78,9 @@ problem lines back out, and execute all valid renames as one undoable `FileOp::R
   and row (`fork-rename-by-list`).
 - `crates/app/locales/{menus,settings,operations}.yml` — strings in all 15 languages.
 - `crates/app/src/tests/keyboard_reach.rs` — `rename by list` surface test.
-- `crates/app/src/tests/context_menu.rs` — `fork_rename_by_list_validates_and_renames_matched_files`
-  and `fork_dialogs_own_the_keyboard` (shared with copy-by-list).
+- `crates/app/src/tests/context_menu.rs` — `fork_rename_by_list_validates_and_renames_matched_files`,
+  `fork_rename_by_list_checks_collisions_across_filtered_out_entries`,
+  `fork_dialogs_own_the_keyboard`, and `fork_dialogs_close_on_paste_after_pane_moved`.
 - `crates/platform/src/windows/fileops/undo.rs` — iterates `Undo::PutBack` in reverse order
   (`items.iter().rev()`) so chained batch renames undo without `ERROR_FILE_EXISTS` (`0x80070050`).
 - `crates/platform/src/linux/file_ops.rs` — same reverse `items.iter().rev()` order for
@@ -84,6 +92,11 @@ problem lines back out, and execute all valid renames as one undoable `FileOp::R
 
 Settings › Context menu › **Rename by list** (`Settings::fork_rename_by_list`, default `true`).
 Off: the menu row is hidden and the app behaves exactly as upstream does.
+
+Note: the `items.iter().rev()` fix in `Undo::PutBack` (`windows/fileops/undo.rs` and
+`linux/file_ops.rs`) is intentionally unconditional because replaying put-back moves/renames in
+reverse execution order prevents collision bugs for any chained batch rename or move operation,
+not only `rename-by-list`.
 
 ## Verification
 
