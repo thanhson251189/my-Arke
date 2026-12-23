@@ -97,9 +97,9 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | branding | `crates/app/src/settings/read.rs` | thêm `fork_branding` vào danh sách `plain` |
 | branding | `crates/app/src/app_windows.rs` | `title` khi mở cửa sổ gọi `fork::branding::app_name(cx)` |
 | branding | `crates/app/src/workspace/pages.rs` | `window_title` gọi `fork::branding::window_title_for` |
-| branding | `crates/app/src/explorer.rs` | field `DisplayPrefs::fork_branding` (khởi tạo từ `settings.fork_branding` và cập nhật trong `on_settings_changed`) |
+| branding | `crates/app/src/explorer.rs` | field `DisplayPrefs::fork_branding` (khởi tạo từ `settings.fork_branding` và gán 1 dòng `// FORK(branding)` trong `on_settings_changed`, kèm `#[expect(clippy::too_many_lines, ...)]` vì hàm gốc đã đủ 100 dòng) |
 | branding | `crates/app/src/explorer/navigation.rs` | `folder_title` fallback dùng `fork::branding::name_for(self.display.fork_branding)` |
-| branding | `crates/app/src/workspace/settings_panel/about.rs` | `about_header` hiển thị `app_name(cx)` với `.id("about-app-name").a11y(gpui::Role::Heading, name)`; thêm hàm `fork_branding` |
+| branding | `crates/app/src/workspace/settings_panel/about.rs` | `about_header` hiển thị `app_name(cx)` với `.id("about-app-name").a11y(gpui::Role::Heading, name)` và `.child(name)` (không bọc `readable` để tránh node text con trùng nhãn heading vì hàng `about-header` nằm trong `begin_texts` của registry); thêm hàm `fork_branding` |
 | branding | `crates/app/src/workspace/settings_panel/registry.rs` | dòng `Row` mới `(P::About, G::AboutAdvanced, 5)`, key `fork-branding`, `on_off!(fork_branding)` |
 | branding | `crates/app/locales/settings.yml` | cuối file: `fork.setting_branding`, `fork.setting_branding_desc` (đủ 15 ngôn ngữ) |
 | branding | `crates/app/arke.rc` | thay `FileDescription` và `ProductName` bằng `@APP_NAME@` |

@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use gpui::{AnyElement, ClickEvent, Context, Entity, Focusable as _, Window, div, prelude::*};
 use rust_i18n::t;
 
-use super::rows::{card, icon_col, set, sub_row_with, switch, text_button};
+use super::rows::{card, icon_col, readable, set, sub_row_with, switch, text_button};
 use super::{Page, SettingsEvent, SettingsPanel};
 use crate::a11y::A11yExt as _;
 use crate::assets::Icon;
@@ -213,19 +213,19 @@ fn about_header(cx: &Context<SettingsPanel>) -> AnyElement {
                 .child(
                     div()
                         .text_size(theme::fs_13())
-                        .child(t!(TAGLINE).into_owned()),
+                        .child(readable(t!(TAGLINE).into_owned())),
                 )
                 .child(
                     div()
                         .text_size(theme::fs_13())
                         .text_color(theme::text_muted())
-                        .child(
+                        .child(readable(
                             t!(
                                 "settings.version_line",
                                 version = crate::build_info::describe()
                             )
                             .into_owned(),
-                        ),
+                        )),
                 )
                 .child(about_legal())
                 .child(about_star()),
@@ -262,7 +262,7 @@ fn about_legal() -> AnyElement {
             div()
                 .debug_selector(|| "about-legal".to_owned())
                 .max_w_full()
-                .child(t!("settings.about_legal").into_owned()),
+                .child(readable(t!("settings.about_legal").into_owned())),
         )
         .child(
             crate::components::Link::new("about-source", t!("settings.source_code").into_owned())

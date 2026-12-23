@@ -70,6 +70,14 @@
   - `.github/workflows/release.yml` — `tags: ["v*", "!v*-my.*"]`.
 
 - Đã kiểm tra:
+  - Sau merge upstream `0.14.2` (`a272bf9b`) vào `my-app` (ngày 2026-12-23):
+    `cargo fmt --all` và `cargo xtask i18n check` sạch, `cargo lint` sạch toàn workspace,
+    31/31 test gắn nhãn `fork` qua. `cargo nextest run --workspace --no-fail-fast` đạt 4977/4986
+    (cộng 3 timeout); phần không qua gồm 4 test `tar.exe` RAR ở `arke-core` (máy dùng GNU tar trong
+    Git Bash và lỗi libarchive/`tar.exe` của Windows 10 build 19041), 1 test `power` ở `arke-indexd`
+    (`HRESULT 0x80070057`, chạy riêng vẫn fail), 3 test Recycle Bin timeout 30s (chạy riêng vẫn
+    timeout), và 1 test thumbnail pass khi chạy riêng. Các file trong `crates/core` giống hệt
+    upstream 0.14.2. Các hook `update.rs`/`update_quiet.rs` được git tự ghép và đã soát tay lại.
   - Tạo cặp khóa minisign qua `cargo xtask fork-keygen`, tải khóa bí mật lên GitHub Secret
     `MINISIGN_SECRET_KEY` của `thanhson251189/my-Arke`, xóa ngay file tạm chứa khóa bí mật.
   - `cargo fmt --all` — sạch.

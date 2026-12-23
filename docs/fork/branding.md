@@ -29,12 +29,16 @@
   - `crates/app/src/settings/read.rs` — thêm `fork_branding` vào `plain`.
   - `crates/app/src/app_windows.rs` — `title` khi mở cửa sổ gọi `fork::branding::app_name(cx)`.
   - `crates/app/src/workspace/pages.rs` — `window_title` gọi `fork::branding::window_title_for`.
-  - `crates/app/src/explorer.rs` — field `DisplayPrefs::fork_branding` và đồng bộ trong
-    `on_settings_changed`.
+  - `crates/app/src/explorer.rs` — field `DisplayPrefs::fork_branding` và đồng bộ 1 dòng trong
+    `on_settings_changed` (hàm gốc từ 0.14.2 đã đủ 100 dòng nên hàm có thêm
+    `#[expect(clippy::too_many_lines, reason = ...)]` đánh dấu `// FORK(branding)`).
   - `crates/app/src/explorer/navigation.rs` — `folder_title` fallback dùng
     `fork::branding::name_for(self.display.fork_branding)`.
   - `crates/app/src/workspace/settings_panel/about.rs` — `about_header` hiển thị `app_name(cx)` kèm
-    `.id("about-app-name").a11y(gpui::Role::Heading, name)`; hàm `fork_branding` vẽ thẻ công tắc.
+    `.id("about-app-name").a11y(gpui::Role::Heading, name)` và `.child(name)` (không bọc `readable`
+    để tránh tạo node text con `row-text-about-header-0` trùng nhãn heading khi bật trình đọc màn hình,
+    vì hàng `"about-header"` được vẽ trong `begin_texts`/`end_texts` của registry); thêm hàm
+    `fork_branding` vẽ thẻ công tắc.
   - `crates/app/src/workspace/settings_panel/registry.rs` — dòng `Row` `fork-branding` tại
     `(P::About, G::AboutAdvanced, 5)`.
   - `crates/app/locales/settings.yml` — cuối file: `fork.setting_branding`,
