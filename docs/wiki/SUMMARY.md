@@ -12,7 +12,7 @@ _Chế độ: `lite` · Modules: 15/15._
 - [Lớp nối nền tảng trong app (Shell, sys, host)](modules/platform-glue.md) — Ranh giới app-hệ-điều-hành: trait Shell, sys, các facade và tiến trình host chạy ngoài app.
 - [Lệnh, bố cục menu và khay hệ thống](modules/commands-menus.md) — Sổ đăng ký lệnh dùng chung cho palette và trình sửa phím tắt, bố cục menu ngữ cảnh và icon khay.
 - [Thumbnail, icon và các host media ngoài tiến trình](modules/media-and-hosts.md) — Cache ảnh thu nhỏ/icon của app cùng giao thức và tiến trình tách riêng để giải mã video/audio/điện thoại.
-- [Tính năng của fork (My Arke)](modules/fork-features.md) — Năm module fork thêm lên upstream, mỗi cái có công tắc Settings và dấu FORK(...) tại chỗ nối.
+- [Tính năng của fork (My Arke)](modules/fork-features.md) — Năm tính năng fork thêm lên upstream (mỗi cái có công tắc Settings, chỗ nối đánh dấu FORK(...)), kèm workflow phát hành và đồng bộ upstream tự động.
 - [arke-core — mô hình thư mục và dịch vụ nền](modules/core-directory-model.md) — Cổng Fs, mô hình DirModel, sắp xếp/lọc, dịch vụ liệt kê và theo dõi thư mục chạy nền.
 - [arke-core — chỉ mục và tìm kiếm toàn máy](modules/core-index-search.md) — Chỉ mục tên tệp kiểu Everything, tìm fuzzy trong cây thư mục, tìm nội dung và daemon indexd.
 - [arke-core — nén và lưu trữ dưới dạng thư mục](modules/core-archive.md) — Đọc zip/tar/7z/RAR, đường dẫn archive:// và cổng Fs cho vị trí bên trong file nén.

@@ -1,29 +1,40 @@
 # arke-ui — design system và widget GPUI
 
-Crate chứa token theme, icon, motion, scrollbar/splitter/slider, popup, text input, các control dùng chung (`components`), chrome cửa sổ và helper a11y/keyboard ([lib.rs:1-9](../../../crates/ui/src/lib.rs#L1-L9)). Không file nào trong crate này biết về thư mục, tab hay settings file — app truyền thứ widget cần vào và nghe những gì widget báo lại ([lib.rs:6-9](../../../crates/ui/src/lib.rs#L6-L9)).
+Design system của Arke và các widget GPUI dựng trên nó: token theme, icon, motion, scrollbar, splitter, slider, popup, ô nhập text, control dùng chung (`components`), title bar và khung cửa sổ (`chrome`), cùng helper a11y/bàn phím ([lib.rs:1-9](../../../crates/ui/src/lib.rs#L1-L9)).
 
 ## File chính
 
-- [theme.rs:1-12](../../../crates/ui/src/theme.rs#L1-L12) — hai tầng màu: `Palette` (màu thô, đổi theme chỉ swap tầng này) và tầng ngữ nghĩa mà **components chỉ được dùng tầng ngữ nghĩa**; kích thước luôn từ scale `S_*`/`H_*`/`FS_*`/`R_*`.
-- [theme.rs:11-12](../../../crates/ui/src/theme.rs#L11-L12) — accent cấu hình được: giữ nguyên hue/chroma, chỉ chỉnh lightness để đọc được ở cả light lẫn dark.
-- [components.rs:1-14](../../../crates/ui/src/components.rs#L1-L14) — Button, IconButton, Toggle, Switch, Checkbox, Link, Card, MenuRow, Dropdown, Dialog, Segmented, Keycap, `field_frame`/`search_frame`; mỗi cái là `RenderOnce` dựng từ input tường minh, chỉ đọc `theme`, và báo role/name/state cho screen reader. `into_div()` trả đúng `div` đã vẽ cho phần hành vi ở lại phía app (tooltip dưới nút toolbar, phím của toolbar).
-- [popup.rs:1-11](../../../crates/ui/src/popup.rs#L1-L11) — mỗi cấp menu là một cửa sổ `WindowKind::AnchoredPopup` không activate, không nhận focus; press ở vùng chừa cho shadow rơi xuống thứ bên dưới như menu Windows. Menu vượt ra ngoài cửa sổ chính tới sát vùng làm việc của monitor.
-- [popup.rs:12-14](../../../crates/ui/src/popup.rs#L12-L14) — đặt popup tính bằng pixel vật lý nên nhiều monitor khác tỉ lệ scale vẫn thẳng hàng (`place_at`).
-- [chrome.rs:1-8](../../../crates/ui/src/chrome.rs#L1-L8) — title bar/frame Arke tự vẽ; Windows vẫn xử lý hit-test qua `WindowControlArea` (kéo, double-click maximize, snap layouts), X11/Wayland dùng `caption_area` + `resize_frame` vì CSD tự lo hết.
-- [motion.rs:3-13](../../../crates/ui/src/motion.rs#L3-L13) — mọi animation phải lấy duration ở đây: `FAST` 120 ms (control đổi state), `MENU` 80 ms (menu hiện tại chỗ, không trượt), `BASE` 180 ms (surface vào/di chuyển), `EXIT` 120 ms, `FLASH` 1600 ms.
-- [a11y.rs:3-9](../../../crates/ui/src/a11y.rs#L3-L9) — cây AccessKit/UIA chỉ dựng khi có assistive technology nối vào (bật ở `WM_GETOBJECT` đầu tiên); role luôn set vì rẻ, còn tên phải định dạng (row "tên, loại, size, ngày") chỉ tính khi có client — nên không bật thì gần như không tốn gì.
-- [keynav.rs:1-14](../../../crates/ui/src/keynav.rs#L1-L14) — Tab/Shift+Tab đi theo thứ tự vẽ, Space/Enter bấm, list nhiều hàng chỉ chiếm **một** tab stop; helper scroll vừa đủ để hiện control được focus.
-- [file_art.rs:1-12](../../../crates/ui/src/file_art.rs#L1-L12) — ghép icon định dạng thành SVG từ `Look`: mỗi hình có bản 16 grid (`-s.svg`, pixel chẵn, cho danh sách) và 48 grid (`-l.svg`), hue cùng độ sáng nên không loại nào chói.
-- `win_popup` / `linux_popup` / `other_popup` được chọn bằng `cfg` và alias lại thành `os_popup` ([lib.rs:28-49](../../../crates/ui/src/lib.rs#L28-L49)).
+- [lib.rs:1-4](../../../crates/ui/src/lib.rs#L1-L4) — phạm vi crate: token và màu của theme, icon, motion, scrollbar, splitter, slider, popup, text input, control dùng chung, title bar/frame, a11y và helper bàn phím.
+- [lib.rs:6-9](../../../crates/ui/src/lib.rs#L6-L9) — không gì ở đây biết tới thư mục, tab hay file settings cả: app truyền thứ widget cần (settings animation/scrollbar của hệ thống, nhãn menu edit theo ngôn ngữ người dùng) và lắng nghe thứ nó báo lại. Lời gọi hệ thống duy nhất là đặt popup đúng màn hình (`win_popup`, `linux_popup`).
+- [lib.rs:22-32](../../../crates/ui/src/lib.rs#L22-L32) — danh sách module công khai xác nhận chiều này: `a11y`, `assets`, `chrome`, `components`, `file_art`, `keynav`, `motion` (popup theo hệ đứng phía sau `cfg`).
+- [theme.rs:1-12](../../../crates/ui/src/theme.rs#L1-L12) — design token hai lớp: **Raw** (`Palette`, vài màu đặc theo theme — đổi theme chỉ đổi lớp này) và **Semantic** (hàm ở dưới, lớp duy nhất component được dùng: chữ, đường kẻ, lớp phủ là ink ở độ đục khác nhau, chỉnh theo từng theme để đạt contrast mục tiêu).
+- [theme.rs:8-9](../../../crates/ui/src/theme.rs#L8-L9) — độ dài luôn lấy từ scale (`S_*` spacing, `H_*` heights, `FS_*` font sizes, `R_*` radii); màu literal hay radius tuỳ tiện ngoài `theme.rs` bị test `tests::ui_code_uses_theme_tokens` từ chối.
+- [theme.rs:11-12](../../../crates/ui/src/theme.rs#L11-L12) — màu nhấn (accent/signal) cấu hình được: màu bất kỳ giữ hue và chroma, chỉ chỉnh độ sáng để đọc được trên cả nền sáng lẫn tối.
+- [components.rs:1-3](../../../crates/ui/src/components.rs#L1-L3) — control dùng lại vẽ đúng kiểu Arke ở mọi nơi: button, icon button, link, toggle, switch, checkbox, card, menu row, danh sách dropdown, dialog và nút của nó, segmented control, keycap, khung ô text.
+- [components.rs:5-8](../../../crates/ui/src/components.rs#L5-L8) — mỗi control dựng từ input tường minh (text, icon, state, handler), không đọc gì của app: chữ nói gì là do bên gọi đưa vào ngôn ngữ của người dùng, click làm gì là handler của bên gọi; kích thước/màu lấy từ `theme` nên mọi trang giống nhau.
 
-## Ranh giới và luồng
+## Chrome cửa sổ, popup, motion và a11y
 
-- Phụ thuộc thật: `arke-core` cho `FileKind` và GPUI ([Cargo.toml:10-11](../../../crates/ui/Cargo.toml#L10-L11)); crate chỉ gọi hệ thống để đặt popup đúng monitor ([lib.rs:8-9](../../../crates/ui/src/lib.rs#L8-L9)).
-- Control lấy state từ token ngữ nghĩa, **không dùng opacity** để diễn đạt state — dưới Mica/Acrylic control mờ sẽ cho desktop xuyên qua ([docs/architecture.md:112-116](../../../docs/architecture.md#L112-L116)).
-- UI mới phải dùng `components`, không viết control cục bộ; thiếu look nào thì thêm variant ngay trong crate này ([docs/architecture.md:107-110](../../../docs/architecture.md#L107-L110)).
-- Keynav chỉ dùng cho trang Settings; các vùng khác giữ phím riêng (arrows, F6) ([keynav.rs:13-14](../../../crates/ui/src/keynav.rs#L13-L14)).
-- App giữ nguyên tên path quen bằng cách re-export: `use arke_ui::{a11y, chrome, components, …}` ([lib.rs:62-65](../../../crates/app/src/lib.rs#L62-L65)).
+- [chrome.rs:18-24](../../../crates/ui/src/chrome.rs#L18-L24) — `ChromeExt::caption_area` đánh dấu vùng title bar (vùng trống kéo cửa sổ, nút caption) cho từng phần tử; trên Windows vùng này phải là anh em của các control chứ không bọc quanh chúng, vì hệ thống hỏi vùng trên cùng dưới con trỏ.
+- [popup.rs:1-10](../../../crates/ui/src/popup.rs#L1-L10) — menu ở cửa sổ popup riêng không biên: mỗi cấp menu và dropdown là một cửa sổ neo thuộc cửa sổ chủ, không bao giờ kích hoạt hay lấy focus nên phím vẫn về cửa sổ chủ và ô text vẫn sửa được; chỉ panel lấy chuột, phần chừa cho bóng đổ vẫn bấm xuyên xuống dưới như cạnh menu Windows.
+- [popup.rs:12-18](../../../crates/ui/src/popup.rs#L12-L18) — đặt chỗ bằng pixel vật lý của màn hình nên màn hình khác tỉ lệ vẫn khớp: tại điểm (chuột phải) thì dưới-phải và lật khi thiếu chỗ, cạnh hàng submenu thì theo phía cấp cha mở, dưới control thì dưới nó hoặc trên khi không vừa.
+- [motion.rs:5-14](../../../crates/ui/src/motion.rs#L5-L14) — token thời gian dùng chung cho mọi hiệu ứng: `FAST` 120 ms (control đổi trạng thái tại chỗ), `MENU` 80 ms (menu/dropdown/tooltip chỉ mờ hiện tại chỗ như Windows 11), `BASE` 180 ms (bề mặt vào/di chuyển), `EXIT` 120 ms, `FLASH` 1600 ms (nhấp nháy một lần).
+- [motion.rs:16-25](../../../crates/ui/src/motion.rs#L16-L25) — vào thì ease-out, trượt ra thì vào bằng drawer êm hơn, ra thì ease-in nhưng mờ tuyến tính để thấy chuyển động ngay frame đầu; thứ di chuyển vẫn nằm đúng chỗ cuối ngay từ đầu, chỉ offset/opacity chạy.
+- [motion.rs:27-31](../../../crates/ui/src/motion.rs#L27-L31) — thứ phải tức thì thì không hoạt hình: đổi thư mục/tab, điều hướng danh sách, chọn, gõ, cuộn, kéo resize, hover/press; thứ duy nhất di chuyển theo khi đổi là vệt sáng sidebar (`Glide`).
+- [a11y.rs:3-9](../../../crates/ui/src/a11y.rs#L3-L9) — cây truy cập chỉ dựng khi có công nghệ hỗ trợ (Narrator/NVDA…) kết nối: đặt role là lưu field thẳng nên luôn đặt sẵn, còn tên cần định dạng ("tên, loại, dung lượng, ngày") chỉ tính khi cây đang bật, nên không có client thì module chỉ tốn vài lần lưu field mỗi phần tử.
+- [theme.rs:20](../../../crates/ui/src/theme.rs#L20) — token màu nhấn dùng `Icon` từ `assets` của chính crate này.
 
-## Lệnh đặc thù
+## Ranh giới
 
-- `cargo xtask gpui-patches check` khi đụng phần GPUI patch mà UI dựa vào ([gpui_patches.rs:1-6](../../../tools/xtask/src/gpui_patches.rs#L1-L6)).
+- Chỉ `arke-app` và `arke-ui` phụ thuộc GPUI trong toàn workspace ([architecture.md:26-27](../../../docs/architecture.md#L26-L27)); thêm phụ thuộc UI mới phải ở một trong hai crate này.
+- Không đọc settings/GPUI global của app từ trong này: thứ cần thì đưa qua tham số lúc dựng như `lib.rs:6-9` mô tả.
+- Muốn đổi màu/độ dài: sửa token trong `theme.rs` hoặc thêm token mới tuân theo cấu trúc hai lớp, đừng rải màu literal ở điểm dùng.
+
+## Quy ước riêng
+
+- Component mới phải là `RenderOnce` builder với input tường minh và lấy style từ `theme` ([components.rs:10-12](../../../crates/ui/src/components.rs#L10-L12)).
+- Popup phải đặt đúng màn hình qua đường hệ thống sẵn có; đừng tự tính vị trí màn hình bằng toạ độ cửa sổ thuần.
+- Test của crate được phép unwrap/panic để dừng ngay tại lỗi đầu ([lib.rs:11-20](../../../crates/ui/src/lib.rs#L11-L20)).
+- [theme.rs:24-25](../../../crates/ui/src/theme.rs#L24-L25) — font UI mặc định là Segoe UI Variable Text của Windows 11 cho tới khi `set_system_fonts` được gọi với font hệ thống khác.
+- [a11y.rs:15-16](../../../crates/ui/src/a11y.rs#L15-L16) — hàng Settings đặt tên cho control qua label scope: tiêu đề của hàng được đánh dấu cho các control vẽ sau nó (switch, dropdown) để không phải truyền tiêu đề đi từng chỗ.
+- [components.rs:10-12](../../../crates/ui/src/components.rs#L10-L12) — control là builder `RenderOnce` thả vào cha bằng `.child(...)` và phần lớn cài `Styled` để bên gọi vẫn đặt được vị trí/kích thước như div thường.

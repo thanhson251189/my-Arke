@@ -3,7 +3,7 @@
   "repo_root": ".",
   "locale": "vi",
   "mode": "lite",
-  "baseline_commit": "0d14cdebcf261dcc9e911071d7e05a2de58e203f",
+  "baseline_commit": "e8abf4d6697143925e1360d199da8c2f2f9e5b54",
   "repo": {
     "name": "my-Arke"
   },
@@ -153,7 +153,7 @@
     {
       "slug": "fork-features",
       "title": "Tính năng của fork (My Arke)",
-      "summary": "Năm module fork thêm lên upstream, mỗi cái có công tắc Settings và dấu FORK(...) tại chỗ nối.",
+      "summary": "Năm tính năng fork thêm lên upstream (mỗi cái có công tắc Settings, chỗ nối đánh dấu FORK(...)), kèm workflow phát hành và đồng bộ upstream tự động.",
       "sources": [
         "crates/app/src/fork.rs",
         "crates/app/src/fork/",
