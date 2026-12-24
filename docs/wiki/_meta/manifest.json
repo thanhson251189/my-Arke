@@ -1,0 +1,359 @@
+{
+  "schema_version": 1,
+  "repo_root": ".",
+  "locale": "vi",
+  "mode": "lite",
+  "baseline_commit": "0d14cdebcf261dcc9e911071d7e05a2de58e203f",
+  "repo": {
+    "name": "my-Arke"
+  },
+  "modules": [
+    {
+      "slug": "app-bootstrap",
+      "title": "App bootstrap, Settings và phiên làm việc",
+      "summary": "Điểm vào arke.exe, điều phối tiến trình thường trú, lưu settings debounce và phiên làm việc.",
+      "sources": [
+        "crates/app/src/main.rs",
+        "crates/app/src/lib.rs",
+        "crates/app/src/cli.rs",
+        "crates/app/src/instance.rs",
+        "crates/app/src/resident_service.rs",
+        "crates/app/src/resident.rs",
+        "crates/app/src/settings.rs",
+        "crates/app/src/settings/",
+        "crates/app/src/session_state.rs",
+        "crates/app/src/onboarding.rs",
+        "crates/app/src/build_info.rs",
+        "crates/app/src/brand.rs",
+        "crates/app/src/crashlog.rs"
+      ],
+      "depends_on": [
+        "core-directory-model",
+        "ui-crate",
+        "platform-glue"
+      ],
+      "status": "done"
+    },
+    {
+      "slug": "explorer",
+      "title": "Explorer — một tab duyệt tệp",
+      "summary": "Pane GPUI vẽ danh sách ảo hoá, xem trước, tường ảnh và menu ngữ cảnh của một tab.",
+      "sources": [
+        "crates/app/src/explorer.rs",
+        "crates/app/src/explorer/",
+        "crates/app/src/folder_views.rs",
+        "crates/app/src/prefs.rs",
+        "crates/app/src/global_search.rs"
+      ],
+      "depends_on": [
+        "core-directory-model",
+        "core-index-search",
+        "core-archive",
+        "ui-crate",
+        "platform-glue",
+        "media-and-hosts"
+      ],
+      "status": "done"
+    },
+    {
+      "slug": "workspace",
+      "title": "Workspace — cửa sổ, tab và các trang",
+      "summary": "Gốc nhìn của cửa sổ: khung, dải tab, sidebar và những trang phủ lên tab (Home, Settings, Thùng rác).",
+      "sources": [
+        "crates/app/src/workspace.rs",
+        "crates/app/src/workspace/",
+        "crates/app/src/home.rs",
+        "crates/app/src/properties.rs",
+        "crates/app/src/properties/",
+        "crates/app/src/recycle_bin.rs",
+        "crates/app/src/recycle_bin/",
+        "crates/app/src/shelf.rs",
+        "crates/app/src/workspace/tabs.rs",
+        "crates/app/src/saved_workspaces.rs"
+      ],
+      "depends_on": [
+        "explorer",
+        "ui-crate",
+        "app-bootstrap",
+        "commands-menus"
+      ],
+      "status": "done"
+    },
+    {
+      "slug": "platform-glue",
+      "title": "Lớp nối nền tảng trong app (Shell, sys, host)",
+      "summary": "Ranh giới app-hệ-điều-hành: trait Shell, sys, các facade và tiến trình host chạy ngoài app.",
+      "sources": [
+        "crates/app/src/platform.rs",
+        "crates/app/src/platform/",
+        "crates/app/src/shell.rs",
+        "crates/app/src/shell_host.rs",
+        "crates/app/src/shell_host/",
+        "crates/app/src/host_pipe.rs",
+        "crates/app/src/child_hosts.rs",
+        "crates/app/src/uninstall.rs",
+        "crates/app/src/legacy_tools.rs",
+        "crates/app/src/remote_shell.rs",
+        "crates/app/src/remote_shell/"
+      ],
+      "depends_on": [
+        "platform-crate",
+        "core-directory-model",
+        "remote-crate"
+      ],
+      "status": "done"
+    },
+    {
+      "slug": "commands-menus",
+      "title": "Lệnh, bố cục menu và khay hệ thống",
+      "summary": "Sổ đăng ký lệnh dùng chung cho palette và trình sửa phím tắt, bố cục menu ngữ cảnh và icon khay.",
+      "sources": [
+        "crates/app/src/commands.rs",
+        "crates/app/src/palette.rs",
+        "crates/app/src/menu_layout.rs",
+        "crates/app/src/menu_names.rs",
+        "crates/app/src/menu_order.rs",
+        "crates/app/src/menu_pin_looks.rs",
+        "crates/app/src/menu_rows.rs",
+        "crates/app/src/tray.rs",
+        "crates/app/src/global_hotkey.rs"
+      ],
+      "depends_on": [
+        "app-bootstrap",
+        "ui-crate"
+      ],
+      "status": "done"
+    },
+    {
+      "slug": "media-and-hosts",
+      "title": "Thumbnail, icon và các host media ngoài tiến trình",
+      "summary": "Cache ảnh thu nhỏ/icon của app cùng giao thức và tiến trình tách riêng để giải mã video/audio/điện thoại.",
+      "sources": [
+        "crates/app/src/media.rs",
+        "crates/app/src/media/",
+        "crates/app/src/media_budget.rs",
+        "crates/app/src/file_icons.rs",
+        "crates/app/src/thumb_host.rs",
+        "crates/app/src/video_host.rs",
+        "crates/app/src/phone_host.rs",
+        "crates/core/src/thumbs.rs",
+        "crates/core/src/thumb_cache.rs",
+        "crates/core/src/media_info.rs",
+        "crates/core/src/photo_meta.rs",
+        "crates/video/",
+        "crates/video-host/"
+      ],
+      "depends_on": [
+        "core-directory-model",
+        "formats-lang-notes",
+        "platform-crate"
+      ],
+      "status": "done"
+    },
+    {
+      "slug": "fork-features",
+      "title": "Tính năng của fork (My Arke)",
+      "summary": "Năm module fork thêm lên upstream, mỗi cái có công tắc Settings và dấu FORK(...) tại chỗ nối.",
+      "sources": [
+        "crates/app/src/fork.rs",
+        "crates/app/src/fork/",
+        "crates/app/build.rs",
+        "crates/app/build_fork.rs",
+        "crates/app/src/update.rs",
+        "crates/app/src/update_quiet.rs",
+        "crates/app/arke.rc",
+        "MY_CHANGES.md",
+        "docs/fork/",
+        ".github/workflows/fork-release.yml"
+      ],
+      "depends_on": [
+        "explorer",
+        "workspace",
+        "app-bootstrap",
+        "commands-menus",
+        "tooling-and-release"
+      ],
+      "status": "done"
+    },
+    {
+      "slug": "core-directory-model",
+      "title": "arke-core — mô hình thư mục và dịch vụ nền",
+      "summary": "Cổng Fs, mô hình DirModel, sắp xếp/lọc, dịch vụ liệt kê và theo dõi thư mục chạy nền.",
+      "sources": [
+        "crates/core/src/lib.rs",
+        "crates/core/src/fs.rs",
+        "crates/core/src/entry.rs",
+        "crates/core/src/model.rs",
+        "crates/core/src/sort.rs",
+        "crates/core/src/filter.rs",
+        "crates/core/src/compare.rs",
+        "crates/core/src/collate.rs",
+        "crates/core/src/selection.rs",
+        "crates/core/src/service.rs",
+        "crates/core/src/service/",
+        "crates/core/src/watches.rs",
+        "crates/core/src/tree.rs",
+        "crates/core/src/history.rs",
+        "crates/core/src/site.rs",
+        "crates/core/src/path.rs",
+        "crates/core/src/filetype.rs",
+        "crates/core/src/dirsize.rs",
+        "crates/core/src/winfs.rs",
+        "crates/core/src/takeover.rs",
+        "crates/core/src/folder_handler.rs"
+      ],
+      "depends_on": [
+        "formats-lang-notes"
+      ],
+      "status": "done"
+    },
+    {
+      "slug": "core-index-search",
+      "title": "arke-core — chỉ mục và tìm kiếm toàn máy",
+      "summary": "Chỉ mục tên tệp kiểu Everything, tìm fuzzy trong cây thư mục, tìm nội dung và daemon indexd.",
+      "sources": [
+        "crates/core/src/index.rs",
+        "crates/core/src/index/",
+        "crates/core/src/index_service.rs",
+        "crates/core/src/index_service/",
+        "crates/core/src/index_query.rs",
+        "crates/core/src/search.rs",
+        "crates/core/src/search/",
+        "crates/core/src/rank.rs",
+        "crates/core/src/frecency.rs",
+        "crates/core/src/content.rs",
+        "crates/core/src/typeahead.rs",
+        "crates/core/src/name_words.rs",
+        "crates/core/src/pinyin.rs",
+        "crates/core/src/journal.rs",
+        "crates/indexd/"
+      ],
+      "depends_on": [
+        "core-directory-model"
+      ],
+      "status": "done"
+    },
+    {
+      "slug": "core-archive",
+      "title": "arke-core — nén và lưu trữ dưới dạng thư mục",
+      "summary": "Đọc zip/tar/7z/RAR, đường dẫn archive:// và cổng Fs cho vị trí bên trong file nén.",
+      "sources": [
+        "crates/core/src/archive.rs",
+        "crates/core/src/archive/",
+        "crates/core/src/archive_path.rs",
+        "crates/core/src/archive_path/",
+        "crates/core/src/archive_fs.rs",
+        "crates/core/src/archive_service.rs",
+        "crates/core/src/archive_service/",
+        "crates/core/src/gzip.rs",
+        "crates/app/src/archive_password.rs"
+      ],
+      "depends_on": [
+        "core-directory-model"
+      ],
+      "status": "done"
+    },
+    {
+      "slug": "platform-crate",
+      "title": "arke-platform — tầng hệ điều hành",
+      "summary": "Toàn bộ lời gọi OS nằm sau kiểu trung lập, tách theo hệ: windows/ và linux/.",
+      "sources": [
+        "crates/platform/src/lib.rs",
+        "crates/platform/src/types.rs",
+        "crates/platform/src/error.rs",
+        "crates/platform/src/paths.rs",
+        "crates/platform/src/windows/",
+        "crates/platform/src/linux/",
+        "crates/platform/src/tray.rs",
+        "crates/platform/src/http.rs"
+      ],
+      "depends_on": [
+        "core-directory-model",
+        "remote-crate",
+        "formats-lang-notes"
+      ],
+      "status": "done"
+    },
+    {
+      "slug": "ui-crate",
+      "title": "arke-ui — design system và widget GPUI",
+      "summary": "Token theme, các control dùng chung, chrome cửa sổ, popup, motion và a11y.",
+      "sources": [
+        "crates/ui/src/lib.rs",
+        "crates/ui/src/theme.rs",
+        "crates/ui/src/components.rs",
+        "crates/ui/src/chrome.rs",
+        "crates/ui/src/popup.rs",
+        "crates/ui/src/motion.rs",
+        "crates/ui/src/a11y.rs",
+        "crates/ui/src/file_art.rs"
+      ],
+      "depends_on": [
+        "core-directory-model"
+      ],
+      "status": "done"
+    },
+    {
+      "slug": "remote-crate",
+      "title": "arke-remote — SFTP, WebDAV, FTP và điện thoại",
+      "summary": "Các nguồn tệp từ xa đứng sau Fs, hub giữ kết nối và RoutingFs phân luồng đĩa/máy chủ/archive.",
+      "sources": [
+        "crates/remote/src/lib.rs",
+        "crates/remote/src/hub.rs",
+        "crates/remote/src/hub/",
+        "crates/remote/src/routing.rs",
+        "crates/remote/src/sftp.rs",
+        "crates/remote/src/dav.rs",
+        "crates/remote/src/ftp.rs",
+        "crates/remote/src/mtp.rs",
+        "crates/remote/src/wpd.rs",
+        "crates/remote/src/creds.rs",
+        "crates/remote/src/known_hosts.rs"
+      ],
+      "depends_on": [
+        "core-directory-model",
+        "core-archive"
+      ],
+      "status": "done"
+    },
+    {
+      "slug": "formats-lang-notes",
+      "title": "arke-formats, arke-lang, arke-notes",
+      "summary": "Ba crate lá: phân tích định dạng tệp, danh sách ngôn ngữ và định dạng release notes.",
+      "sources": [
+        "crates/formats/src/",
+        "crates/lang/src/lib.rs",
+        "crates/notes/src/lib.rs",
+        "crates/app/locales/"
+      ],
+      "depends_on": [],
+      "status": "done"
+    },
+    {
+      "slug": "tooling-and-release",
+      "title": "Công cụ, CI và đóng gói",
+      "summary": "Workspace Cargo, alias, xtask, test nguồn, CI, packaging Linux và installer Inno Setup.",
+      "sources": [
+        "Cargo.toml",
+        ".cargo/config.toml",
+        "clippy.toml",
+        "deny.toml",
+        "rust-toolchain.toml",
+        "release.toml",
+        "tools/",
+        ".github/",
+        "packaging/",
+        "installer/",
+        "third_party/",
+        "crates/app/src/tests/",
+        "CONTRIBUTING.md",
+        "docs/architecture.md"
+      ],
+      "depends_on": [
+        "app-bootstrap"
+      ],
+      "status": "done"
+    }
+  ],
+  "pages": []
+}
