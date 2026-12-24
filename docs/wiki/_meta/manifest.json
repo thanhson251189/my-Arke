@@ -164,7 +164,8 @@
         "crates/app/arke.rc",
         "MY_CHANGES.md",
         "docs/fork/",
-        ".github/workflows/fork-release.yml"
+        ".github/workflows/fork-release.yml",
+        ".github/workflows/fork-upstream-sync.yml"
       ],
       "depends_on": [
         "explorer",

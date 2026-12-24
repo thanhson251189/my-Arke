@@ -41,7 +41,13 @@
     và `tools/xtask/src/fork.rs`.
   - `tools/xtask/src/fork.rs` — helper phát hành fork (`build_brand_for`, `validate_fork_version`,
     `release_notes`, `cmd_fork_keygen`, 3 unit test).
-  - `.github/workflows/fork-release.yml` — pipeline build, ký số và phát hành cho tag `v*-my.*`.
+  - `.github/workflows/fork-release.yml` — pipeline build, ký số và phát hành cho tag `v*-my.*`,
+    `workflow_dispatch` và `workflow_call` (có `ref`, `skip_nextest`).
+  - `.github/workflows/fork-upstream-sync.yml` — cron mỗi 6 giờ tự động theo dõi bản stable
+    release mới nhất của `Koimsurai/Arke`, test-merge, chạy `i18n check` / `cargo lint` /
+    `cargo nextest` trên Windows, fast-forward `main`, merge vào `my-app` và gọi
+    `fork-release.yml` để phát hành `X.Y.Z-my.1` (mở/cập nhật GitHub Issue nếu có conflict hoặc
+    lỗi).
   - `docs/fork/updater.md` — file này.
 
 - Chỗ nối trong code gốc (trùng với "Bảng chỗ nối" trong `MY_CHANGES.md`, đánh dấu
@@ -127,3 +133,6 @@
   - `ARKE_RELEASES_REPO` vẫn để trống mặc định khi chạy `cargo build` / `cargo test` cục bộ để các
     test upstream (như `update.no_source`) giữ nguyên hành vi.
   - Không thêm dependency, không sửa `CHANGELOG.md`, không sửa `release.toml`.
+  - `fork-upstream-sync.yml` dùng `secrets.UPSTREAM_SYNC_TOKEN` (nếu đã cấu hình PAT có quyền
+    `repo` + `workflow`) để push cả khi upstream sửa `.github/workflows/*`; nếu chưa cấu hình thì
+    dùng `github.token` mặc định (vẫn đồng bộ tốt các commit không đụng workflow).

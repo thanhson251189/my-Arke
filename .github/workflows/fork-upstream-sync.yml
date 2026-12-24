@@ -1,0 +1,273 @@
+# FORK(updater): automatically syncs new stable releases from upstream `Koimsurai/Arke`,
+# verifies lint + tests on Windows, updates `main` and `my-app`, and triggers `fork-release.yml`.
+# Opens or updates a GitHub Issue on merge conflict, verification failure, or push failure.
+name: fork-upstream-sync
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Optional upstream stable tag to sync (e.g. v0.15.0; empty = latest stable)
+        type: string
+        default: ""
+      dry_run:
+        description: Check and verify merge only, without pushing or releasing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: check upstream stable release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      needs_sync: ${{ steps.sync.outputs.needs_sync }}
+      upstream_tag: ${{ steps.sync.outputs.upstream_tag }}
+      upstream_version: ${{ steps.sync.outputs.upstream_version }}
+      fork_version: ${{ steps.sync.outputs.fork_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: my-app
+          fetch-depth: 0
+          persist-credentials: false
+      - id: sync
+        name: resolve latest stable tag and test-merge
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_TAG" ]; then
+            tag="$INPUT_TAG"
+          else
+            tag="$(gh api "repos/Koimsurai/Arke/releases?per_page=20" \
+              --jq '[.[] | select(.draft == false and .prerelease == false and (.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")))] | .[0].tag_name // empty')"
+          fi
+          if [ -z "$tag" ] || ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::invalid or missing upstream stable tag: '$tag'"
+            exit 1
+          fi
+          echo "Latest upstream stable tag: $tag"
+
+          git remote add upstream https://github.com/Koimsurai/Arke.git
+          git fetch --no-tags upstream "refs/tags/${tag}:refs/tags/${tag}"
+          git fetch --tags origin
+
+          if git merge-base --is-ancestor "refs/tags/${tag}^{commit}" HEAD; then
+            echo "Upstream tag $tag is already merged into my-app."
+            echo "needs_sync=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          version="${tag#v}"
+          n=1
+          while git rev-parse -q --verify "refs/tags/v${version}-my.${n}" >/dev/null 2>&1; do
+            n=$((n + 1))
+          done
+          fork_version="${version}-my.${n}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if ! git merge --no-ff --no-edit -m "chore(fork): merge upstream ${version} into my-app" "refs/tags/${tag}^{commit}"; then
+            conflicts="$(git diff --name-only --diff-filter=U | sed 's/^/- `/; s/$/`/')"
+            git merge --abort || true
+            title="[Upstream Sync] Conflict merging Arke ${tag} into my-app"
+            body="Automatic merge of upstream stable release \`${tag}\` into \`my-app\` hit conflicts.
+
+          Workflow run: ${RUN_URL}
+
+          Conflicted files:
+          ${conflicts}
+
+          To resolve locally:
+          \`\`\`bash
+          git fetch upstream --tags
+          git checkout main
+          git merge --ff-only ${tag}
+          git checkout my-app
+          git merge main
+          \`\`\`"
+            existing="$(gh issue list --repo "$REPO" --state open --search "\"${title}\" in:title" --json number --jq '.[0].number // empty')"
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --repo "$REPO" --body "$body"
+            else
+              gh issue create --repo "$REPO" --title "$title" --body "$body"
+            fi
+            echo "needs_sync=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+          {
+            echo "needs_sync=true"
+            echo "upstream_tag=${tag}"
+            echo "upstream_version=${version}"
+            echo "fork_version=${fork_version}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Clean merge verified for ${tag} -> planned release v${fork_version}"
+
+  verify:
+    name: verify merged my-app
+    needs: check
+    if: needs.check.outputs.needs_sync == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: my-app
+          fetch-depth: 0
+          persist-credentials: false
+      - name: merge upstream stable tag
+        shell: bash
+        env:
+          TAG: ${{ needs.check.outputs.upstream_tag }}
+          VERSION: ${{ needs.check.outputs.upstream_version }}
+        run: |
+          set -euo pipefail
+          git remote add upstream https://github.com/Koimsurai/Arke.git
+          git fetch --no-tags upstream "refs/tags/${TAG}:refs/tags/${TAG}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-ff --no-edit -m "chore(fork): merge upstream ${VERSION} into my-app" "refs/tags/${TAG}^{commit}"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: fork-test
+          save-if: false
+      - uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-nextest
+      - name: validate fork version
+        shell: bash
+        env:
+          FORK_VERSION: ${{ needs.check.outputs.fork_version }}
+        run: cargo xtask release-version fork --version "$FORK_VERSION"
+      - name: i18n check
+        run: cargo xtask i18n check
+      - name: lint
+        run: cargo lint
+      - name: test
+        run: cargo nextest run --locked -p arke-app -p arke-platform -p xtask --profile ci
+      - name: open issue on verification failure
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.upstream_tag }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="[Upstream Sync] Verification failed for Arke ${TAG}"
+          body="Merging upstream \`${TAG}\` into \`my-app\` succeeded without git conflicts, but verification (i18n / clippy / nextest) failed.
+
+          \`my-app\` was NOT modified and no release was published.
+
+          Workflow run: ${RUN_URL}"
+          existing="$(gh issue list --repo "$REPO" --state open --search "\"${title}\" in:title" --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$title" --body "$body"
+          fi
+
+  push-sync:
+    name: update main and my-app
+    needs: [check, verify]
+    if: needs.check.outputs.needs_sync == 'true' && inputs.dry_run != true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      synced_sha: ${{ steps.push.outputs.synced_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: my-app
+          fetch-depth: 0
+          persist-credentials: false
+      - id: push
+        name: fast-forward main and push merged my-app
+        shell: bash
+        env:
+          PUSH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
+          TAG: ${{ needs.check.outputs.upstream_tag }}
+          VERSION: ${{ needs.check.outputs.upstream_version }}
+        run: |
+          set -euo pipefail
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$PUSH_TOKEN" | base64 -w0)"
+          git remote add upstream https://github.com/Koimsurai/Arke.git
+          git fetch --no-tags upstream "refs/tags/${TAG}:refs/tags/${TAG}"
+          git -c "http.https://github.com/.extraheader=${auth_header}" fetch origin main my-app
+
+          if ! git merge-base --is-ancestor origin/main "refs/tags/${TAG}^{commit}"; then
+            echo "::error::origin/main is not an ancestor of ${TAG}; refusing non-fast-forward push"
+            exit 1
+          fi
+          git -c "http.https://github.com/.extraheader=${auth_header}" push origin "refs/tags/${TAG}^{commit}:refs/heads/main"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-ff --no-edit -m "chore(fork): merge upstream ${VERSION} into my-app" "refs/tags/${TAG}^{commit}"
+          git -c "http.https://github.com/.extraheader=${auth_header}" push origin HEAD:refs/heads/my-app
+          echo "synced_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: open issue on push failure
+        if: failure()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ needs.check.outputs.upstream_tag }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="[Upstream Sync] Push failed for Arke ${TAG}"
+          body="Verification passed for upstream \`${TAG}\`, but pushing \`main\` or \`my-app\` failed.
+
+          If upstream updated files under \`.github/workflows/\`, add a repository secret named \`UPSTREAM_SYNC_TOKEN\` (PAT with \`repo\` and \`workflow\` scopes) so pushes with workflow edits are allowed.
+
+          Workflow run: ${RUN_URL}"
+          existing="$(gh issue list --repo "$REPO" --state open --search "\"${title}\" in:title" --json number --jq '.[0].number // empty')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$REPO" --body "$body"
+          else
+            gh issue create --repo "$REPO" --title "$title" --body "$body"
+          fi
+
+  release:
+    name: release fork build
+    needs: [check, push-sync]
+    if: needs.check.outputs.needs_sync == 'true' && inputs.dry_run != true && needs.push-sync.outputs.synced_sha != ''
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    uses: ./.github/workflows/fork-release.yml
+    with:
+      version: ${{ needs.check.outputs.fork_version }}
+      include_arm64: false
+      ref: ${{ needs.push-sync.outputs.synced_sha }}
+      skip_nextest: true
+    secrets: inherit

@@ -135,3 +135,5 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | updater | `crates/app/src/tests/quiet_update.rs` | test `fork_updater_toggle_off_cancels_background_download_and_blocks_apply` |
 | branding, updater | `tools/xtask/src/main.rs` | `mod fork;` (chi tiết tách sang `tools/xtask/src/fork.rs`); `ARKE_RELEASES_REPO` override; kênh `fork`, bảng tải `download_table_for` bỏ cột ARM64 khi x64-only, `update_keys_file`, `build_brand_for` giữ non-fork là `"Arke"`, bỏ upload changelog upstream (`zh-TW`, `zh-CN`) khi publish `fork`, giữ fixed-name `latest` copies cho fork |
 | updater | `.github/workflows/release.yml` | `tags: ["v*", "!v*-my.*"]` để nhường tag fork cho `fork-release.yml` |
+| updater | `.github/workflows/fork-release.yml` | thêm trigger `workflow_call` (`ref`, `skip_nextest`) để `fork-upstream-sync.yml` gọi phát hành tự động |
+| updater | `.github/workflows/fork-upstream-sync.yml` | tự động đồng bộ stable release mới của `Koimsurai/Arke` mỗi 6 giờ, kiểm tra `i18n`/`lint`/`nextest`, fast-forward `main`, merge vào `my-app` và phát hành `X.Y.Z-my.1` (mở Issue nếu conflict/lỗi) |

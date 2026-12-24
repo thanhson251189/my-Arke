@@ -32,7 +32,7 @@ Field settings khai báo cạnh nhau tại [settings.rs:1306-1321](../../../crat
 - [build.rs:308](../../../crates/app/build.rs#L308) `ARKE_RELEASES_REPO`, [build.rs:366](../../../crates/app/build.rs#L366) `ARKE_APP_NAME` mặc định `"My Arke"` — thay `@APP_NAME@` trong [arke.rc:18-24](../../../crates/app/arke.rc#L18-L24) (FileDescription/ProductName).
 - [installer/arke.iss:48](../../../installer/arke.iss#L48) `AppName`, [:51](../../../installer/arke.iss#L51) `AppRepo` — xtask truyền tường minh qua [tools/xtask/src/fork.rs:35](../../../tools/xtask/src/fork.rs#L35) (`build_brand_for`, giữ non-fork là `"Arke"`).
 - `cargo xtask fork-keygen` sinh cặp khoá minisign cho updater ([tools/xtask/src/main.rs:1710](../../../tools/xtask/src/main.rs#L1710), [tools/xtask/src/fork.rs:96](../../../tools/xtask/src/fork.rs#L96)).
-- CI phát hành riêng: [fork-release.yml:1-3](../../../.github/workflows/fork-release.yml#L1-L3) build/ký/publish khi push tag `v*-my.*` hoặc chạy tay trên `my-app`; workflow upstream loại trừ đúng nhãn đó ([release.yml:11-12](../../../.github/workflows/release.yml#L11-L12)).
+- CI phát hành và đồng bộ upstream: [fork-release.yml:1-3](../../../.github/workflows/fork-release.yml#L1-L3) build/ký/publish khi push tag `v*-my.*`, chạy tay trên `my-app` hoặc gọi qua `workflow_call`; [fork-upstream-sync.yml:1-4](../../../.github/workflows/fork-upstream-sync.yml#L1-L4) tự động sync stable release của `Koimsurai/Arke`, kiểm tra CI, cập nhật `main`/`my-app` và phát hành; workflow upstream loại trừ đúng nhãn tag fork ([release.yml:11-12](../../../.github/workflows/release.yml#L11-L12)).
 
 ## Khi merge upstream
 
