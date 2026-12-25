@@ -1,6 +1,6 @@
 # my-Arke — Kiến trúc tổng quan
 
-Repo là fork của [Arke](https://github.com/Koimsurai/Arke): trình duyệt tệp cho Windows (Linux đang port) viết bằng Rust trên GPUI, theo đuổi nguyên tắc "không bao giờ treo" — mọi I/O tệp nằm ngoài luồng UI. `arke.exe` chỉ gọi `arke_app::run` ([main.rs:1-9](../../crates/app/src/main.rs#L1-L9)), toàn bộ logic nằm trong thư viện để test và benchmark dùng chung một code. Nhánh `my-app` thêm năm tính năng fork sau module riêng có công tắc, tắt là chạy y hệt upstream ([fork.rs:1-2](../../crates/app/src/fork.rs#L1-L2)).
+Repo là fork của [Arke](https://github.com/Koimsurai/Arke): trình duyệt tệp cho Windows (Linux đang port) viết bằng Rust trên GPUI, theo đuổi nguyên tắc "không bao giờ treo" — mọi I/O tệp nằm ngoài luồng UI. `arke.exe` chỉ gọi `arke_app::run` ([main.rs:5-13](../../crates/app/src/main.rs#L5-L13)), toàn bộ logic nằm trong thư viện để test và benchmark dùng chung một code. Nhánh `my-app` thêm năm tính năng fork sau module riêng có công tắc, tắt là chạy y hệt upstream ([fork.rs:5-6](../../crates/app/src/fork.rs#L5-L6)).
 
 Workspace Cargo gồm 11 crate + 3 tool ([Cargo.toml:1-19](../../Cargo.toml#L1-L19)); `default-members` là `arke-app` và `arke-indexd`.
 
@@ -47,22 +47,22 @@ graph TD
     VHOST["arke-video-host"] --> VID
 ```
 
-Chỉ `arke-app` và `arke-ui` được phụ thuộc GPUI ([docs/architecture.md:26-27](../../docs/architecture.md#L26-L27)); `arke-video-host` là chương trình riêng trên Linux để `arke` khởi động được ở máy chưa cài GStreamer ([video/src/lib.rs:4-7](../../crates/video/src/lib.rs#L4-L7)).
+Chỉ `arke-app` và `arke-ui` được phụ thuộc GPUI ([docs/architecture.md:26-27](../../docs/architecture.md#L26-L27)); `arke-video-host` là chương trình riêng trên Linux để `arke` khởi động được ở máy chưa cài GStreamer ([video/src/lib.rs:8-11](../../crates/video/src/lib.rs#L8-L11)).
 
 ## Luồng chính
 
-1. Người dùng mở một thư mục → `Explorer` (một tab) gửi yêu cầu cho `DirService`, dịch vụ này tạo luồng nền riêng cho từng lượt liệt kê và báo về qua kênh `flume` ([explorer.rs:5-7](../../crates/app/src/explorer.rs#L5-L7)).
-2. Kết quả vào `DirModel` dạng delta tăng dần, UI chỉ vẽ lại theo revision counter ([model.rs:12-29](../../crates/core/src/model.rs#L12-L29)).
-3. Mọi đường dẫn đi qua `arke_core::site` để biết nó ở đĩa, trên máy chủ hay trong archive ([site.rs:1-13](../../crates/core/src/site.rs#L1-L13)); `RoutingFs` quyết định đọc bằng code nào ([routing.rs:1-5](../../crates/remote/src/routing.rs#L1-L5)).
-4. Tìm toàn máy dùng chỉ mục riêng, nạp cache trước rồi mới rebuild nền ([index_service.rs:3-5](../../crates/core/src/index_service.rs#L3-L5)); trên Windows thay đổi được lấy từ USN journal qua daemon `arke --indexd` ([journal.rs:3-10](../../crates/core/src/journal.rs#L3-L10)).
+1. Người dùng mở một thư mục → `Explorer` (một tab) gửi yêu cầu cho `DirService`, dịch vụ này tạo luồng nền riêng cho từng lượt liệt kê và báo về qua kênh `flume` ([explorer.rs:9-11](../../crates/app/src/explorer.rs#L9-L11)).
+2. Kết quả vào `DirModel` dạng delta tăng dần, UI chỉ vẽ lại theo revision counter ([model.rs:16-33](../../crates/core/src/model.rs#L16-L33)).
+3. Mọi đường dẫn đi qua `arke_core::site` để biết nó ở đĩa, trên máy chủ hay trong archive ([site.rs:5-17](../../crates/core/src/site.rs#L5-L17)); `RoutingFs` quyết định đọc bằng code nào ([routing.rs:5-9](../../crates/remote/src/routing.rs#L5-L9)).
+4. Tìm toàn máy dùng chỉ mục riêng, nạp cache trước rồi mới rebuild nền ([index_service.rs:7-9](../../crates/core/src/index_service.rs#L7-L9)); trên Windows thay đổi được lấy từ USN journal qua daemon `arke --indexd` ([journal.rs:7-14](../../crates/core/src/journal.rs#L7-L14)).
 
 ## Điểm vào và lệnh
 
-- Điểm vào người dùng: `arke [path]`, cùng các chế độ nội bộ `--shell-host`, `--thumb-host`, `--video-host`, `--phone-host`, `--api <json>`, `--indexd` ([lib.rs:1-31](../../crates/app/src/lib.rs#L1-L31)).
-- Đơn vị thứ hai: `arke.exe --api <json>` nói chuyện với tiến trình thường trú qua named pipe ([instance.rs:3-6](../../crates/app/src/instance.rs#L3-L6)).
+- Điểm vào người dùng: `arke [path]`, cùng các chế độ nội bộ `--shell-host`, `--thumb-host`, `--video-host`, `--phone-host`, `--overlay-host`, `--api <json>`, `--indexd` ([lib.rs:5-40](../../crates/app/src/lib.rs#L5-L40)).
+- Đơn vị thứ hai: `arke.exe --api <json>` nói chuyện với tiến trình thường trú qua named pipe ([instance.rs:7-10](../../crates/app/src/instance.rs#L7-L10)).
 - Chạy dev: `cargo arke`. Kiểm tra: `cargo fmt --all`, `cargo lint`, `cargo nextest run --workspace` ([alias](../../.cargo/config.toml#L6-L11), [CONTRIBUTING.md:40-46](../../CONTRIBUTING.md#L40-L46)).
 - Quy ước ranh giới crate còn lại: [docs/architecture.md](../../docs/architecture.md) — bản wiki này chỉ tóm lại và trỏ vào dòng code.
 
 ## Ranh giới của fork
 
-`main` chỉ fast-forward theo upstream; mọi sửa đổi nằm trên `my-app`, mỗi tính năng một module riêng có công tắc trong Settings ([MY_CHANGES.md:20-23](../../MY_CHANGES.md#L20-L23)) và đánh dấu `// FORK(<tên>)` tại chỗ nối (hơn 160 chỗ trong `crates/`). Trước khi sửa code gốc, đọc bảng chỗ nối trong [MY_CHANGES.md:35-48](../../MY_CHANGES.md#L35-L48) và chi tiết trong `docs/fork/`.
+`main` chỉ fast-forward theo upstream; mọi sửa đổi nằm trên `my-app`, mỗi tính năng một module riêng có công tắc trong Settings ([MY_CHANGES.md:20-23](../../MY_CHANGES.md#L20-L23)) và đánh dấu `// FORK(<tên>)` tại chỗ nối (hơn 160 chỗ trong `crates/`). Trước khi sửa code gốc, đọc bảng chỗ nối trong [MY_CHANGES.md:35-55](../../MY_CHANGES.md#L35-L55) và chi tiết trong `docs/fork/`.

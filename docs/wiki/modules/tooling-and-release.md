@@ -6,7 +6,7 @@ Mọi thứ quanh code: cấu hình workspace, alias lệnh, xtask phát hành/i
 
 - [Cargo.toml:1-19](../../../Cargo.toml#L1-L19) — workspace 14 member: 11 crate trong `crates/` + 3 tool trong `tools/` (`genfiles`, `genicon`, `xtask`); `default-members` là `crates/app` và `crates/indexd` nên `cargo build` mặc định chỉ hai nhị phân đó.
 - [Cargo.toml:20-21](../../../Cargo.toml#L20-L21) — `third_party/` bị exclude khỏi workspace: GPUI và platform của nó là bản vá của crate trên crates.io, thay đổi giữ dưới dạng patch và `cargo xtask gpui-patches check` đối chiếu.
-- [Cargo.toml:23-31](../../../Cargo.toml#L23-L31) — version workspace `0.14.2`, edition 2024, rust-version tối thiểu 1.100, AGPL-3.0-only; chỉ crate dùng version (arke-app, arke-indexd) mới phải build lại khi version đổi.
+- [Cargo.toml:23-31](../../../Cargo.toml#L23-L31) — version workspace `0.15.0`, edition 2024, rust-version tối thiểu 1.100, AGPL-3.0-only; chỉ crate dùng version (arke-app, arke-indexd) mới phải build lại khi version đổi.
 - [config.toml:3-11](../../../.cargo/config.toml#L3-L11) — CRT tĩnh cho Windows MSVC (để `arke.exe` chạy không cần VC++ redistributable) và alias: `cargo arke` chạy app, `cargo lint` = clippy cả workspace `-D warnings`, `cargo xtask` chạy qua `-p xtask`.
 - [CONTRIBUTING.md:40-46](../../../CONTRIBUTING.md#L40-L46) — bộ lệnh chuẩn của dự án: `cargo arke`, `cargo nextest run --workspace`, `cargo lint`, `cargo fmt --all`; CI chạy thêm typos, cargo-shear và `cargo deny`.
 - [Cargo.toml của app:10-20](../../../crates/app/Cargo.toml#L10-L20) — `arke-app` là library (`arke_app`, `doctest = false`) với một bin mỏng `arke` trỏ vào `main.rs`; doc comment trong Cargo là văn xuôi, không doctest.
@@ -14,7 +14,7 @@ Mọi thứ quanh code: cấu hình workspace, alias lệnh, xtask phát hành/i
 
 ## Công cụ trong repo
 
-- `tools/xtask/` — việc phát hành: changeset/version/publish, `i18n` thêm/kiểm ngôn ngữ, `gpui-patches`, và phần của fork ở `src/fork.rs` (kênh `fork`, override repo phát hành, bảng tải) — xem [fork-features](fork-features.md).
+- `tools/xtask/` — việc phát hành: changeset/version/publish, `i18n` thêm/kiểm ngôn ngữ, `gpui-patches`, [headers.rs:5-8](../../../tools/xtask/src/headers.rs#L5-L8) (`cargo xtask headers` bắt buộc header bản quyền AGPL-3.0/NOTICE 3 dòng trên mọi file `.rs` thuộc `crates/` và `tools/`), và phần của fork ở `src/fork.rs` — xem [fork-features](fork-features.md).
 - `tools/genfiles`, `tools/genicon` — sinh file/icon lúc build (nằm trong workspace members, [Cargo.toml:15-17](../../../Cargo.toml#L15-L17)).
 - `tools/*.ps1`, `tools/*.sh` — script phụ trợ một lần (uia-scan, window-shots, gen-pinyin, check-commit-msg) chạy tay khi cần đo/kiểm, không nằm trong đường build thường.
 - Test nguồn nằm trong `crates/app/src/tests/` (kiểm token theme, danh sách lệnh khớp bind thật, source check cho `is_remote`, keyboard reach…) — tức là nhiều "luật" của wiki này được cưỡng chế bằng test đọc source, không chỉ bằng review.

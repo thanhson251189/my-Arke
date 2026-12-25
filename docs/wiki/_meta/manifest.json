@@ -3,7 +3,7 @@
   "repo_root": ".",
   "locale": "vi",
   "mode": "lite",
-  "baseline_commit": "e8abf4d6697143925e1360d199da8c2f2f9e5b54",
+  "baseline_commit": "fe4181067ebaa23db2aadc88f0de21332aad367c",
   "repo": {
     "name": "my-Arke"
   },
@@ -25,14 +25,16 @@
         "crates/app/src/onboarding.rs",
         "crates/app/src/build_info.rs",
         "crates/app/src/brand.rs",
-        "crates/app/src/crashlog.rs"
+        "crates/app/src/crashlog.rs",
+        "crates/app/src/json_store.rs",
+        "crates/app/src/system_look.rs"
       ],
       "depends_on": [
         "core-directory-model",
         "ui-crate",
         "platform-glue"
       ],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "explorer",
@@ -43,7 +45,9 @@
         "crates/app/src/explorer/",
         "crates/app/src/folder_views.rs",
         "crates/app/src/prefs.rs",
-        "crates/app/src/global_search.rs"
+        "crates/app/src/global_search.rs",
+        "crates/app/src/tags.rs",
+        "crates/app/src/tags/"
       ],
       "depends_on": [
         "core-directory-model",
@@ -53,7 +57,7 @@
         "platform-glue",
         "media-and-hosts"
       ],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "workspace",
@@ -69,7 +73,8 @@
         "crates/app/src/recycle_bin/",
         "crates/app/src/shelf.rs",
         "crates/app/src/workspace/tabs.rs",
-        "crates/app/src/saved_workspaces.rs"
+        "crates/app/src/saved_workspaces.rs",
+        "crates/app/src/workspace_icon.rs"
       ],
       "depends_on": [
         "explorer",
@@ -77,7 +82,7 @@
         "app-bootstrap",
         "commands-menus"
       ],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "platform-glue",
@@ -101,7 +106,7 @@
         "core-directory-model",
         "remote-crate"
       ],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "commands-menus",
@@ -116,13 +121,14 @@
         "crates/app/src/menu_pin_looks.rs",
         "crates/app/src/menu_rows.rs",
         "crates/app/src/tray.rs",
-        "crates/app/src/global_hotkey.rs"
+        "crates/app/src/global_hotkey.rs",
+        "crates/app/src/custom_commands.rs"
       ],
       "depends_on": [
         "app-bootstrap",
         "ui-crate"
       ],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "media-and-hosts",
@@ -141,14 +147,16 @@
         "crates/core/src/media_info.rs",
         "crates/core/src/photo_meta.rs",
         "crates/video/",
-        "crates/video-host/"
+        "crates/video-host/",
+        "crates/app/src/folder_icon.rs",
+        "crates/app/src/drive_looks.rs"
       ],
       "depends_on": [
         "core-directory-model",
         "formats-lang-notes",
         "platform-crate"
       ],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "fork-features",
@@ -174,7 +182,7 @@
         "commands-menus",
         "tooling-and-release"
       ],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "core-directory-model",
@@ -201,12 +209,15 @@
         "crates/core/src/dirsize.rs",
         "crates/core/src/winfs.rs",
         "crates/core/src/takeover.rs",
-        "crates/core/src/folder_handler.rs"
+        "crates/core/src/folder_handler.rs",
+        "crates/core/src/tags.rs",
+        "crates/core/src/vcs.rs",
+        "crates/core/src/vcs/"
       ],
       "depends_on": [
         "formats-lang-notes"
       ],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "core-index-search",
@@ -232,7 +243,7 @@
       "depends_on": [
         "core-directory-model"
       ],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "core-archive",
@@ -252,7 +263,7 @@
       "depends_on": [
         "core-directory-model"
       ],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "platform-crate",
@@ -266,14 +277,17 @@
         "crates/platform/src/windows/",
         "crates/platform/src/linux/",
         "crates/platform/src/tray.rs",
-        "crates/platform/src/http.rs"
+        "crates/platform/src/http.rs",
+        "crates/platform/src/drive_look.rs",
+        "crates/platform/src/tag_mark.rs",
+        "crates/platform/src/terminal.rs"
       ],
       "depends_on": [
         "core-directory-model",
         "remote-crate",
         "formats-lang-notes"
       ],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "ui-crate",
@@ -287,12 +301,13 @@
         "crates/ui/src/popup.rs",
         "crates/ui/src/motion.rs",
         "crates/ui/src/a11y.rs",
-        "crates/ui/src/file_art.rs"
+        "crates/ui/src/file_art.rs",
+        "crates/ui/src/place_art.rs"
       ],
       "depends_on": [
         "core-directory-model"
       ],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "remote-crate",
@@ -315,7 +330,7 @@
         "core-directory-model",
         "core-archive"
       ],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "formats-lang-notes",
@@ -328,7 +343,7 @@
         "crates/app/locales/"
       ],
       "depends_on": [],
-      "status": "done"
+      "status": "stale"
     },
     {
       "slug": "tooling-and-release",
@@ -353,7 +368,7 @@
       "depends_on": [
         "app-bootstrap"
       ],
-      "status": "done"
+      "status": "stale"
     }
   ],
   "pages": []
