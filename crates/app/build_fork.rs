@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! FORK(updater): embeds English release notes for fork builds (`X.Y.Z-my.N`) into
 //! `OUT_DIR/fork_notes.md` so What's new can show them after updating between fork releases.
 

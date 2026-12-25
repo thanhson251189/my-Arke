@@ -98,6 +98,15 @@
   - `.github/workflows/release.yml` — `tags: ["v*", "!v*-my.*"]`.
 
 - Đã kiểm tra:
+  - Sau merge upstream `0.15.0` (`v0.15.0`) vào `my-app` (ngày 2026-12-25):
+    đã xử lý 13 file conflict (kèm thêm bản dịch `sk` và `cs` cho toàn bộ khóa fork — tổng 17 ngôn
+    ngữ), thêm header SPDX/AGPL/NOTICE bằng `cargo xtask headers` cho 14 file Rust fork, và thêm
+    guard `source_allowed` vào `update::update_as_admin`.
+    `cargo fmt --all`, `cargo xtask i18n check` (17 ngôn ngữ), `cargo lint` (0 cảnh báo) sạch;
+    `cargo nextest run -p xtask` **64/64** qua (gồm `headers::tests::every_source_file_has_the_header`),
+    `cargo nextest run -p arke-platform` (`fork`/`app_id`/`tray`) qua, và
+    `cargo nextest run -p arke-app` (`fork`/`source_checks`/`keyboard_reach`/`access_tests`/`quiet_update`/`tabs`/`context_menu`/`update`)
+    **455/455** qua.
   - Sau merge upstream `0.14.2` (`a272bf9b`) vào `my-app` (ngày 2026-12-23):
     `cargo fmt --all` và `cargo xtask i18n check` sạch, `cargo lint` sạch toàn workspace,
     31/31 test gắn nhãn `fork` qua. `cargo nextest run --workspace --no-fail-fast` đạt 4977/4986

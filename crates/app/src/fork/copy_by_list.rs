@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! FORK(copy-by-list): Select and copy files in the current folder from a pasted list of names.
 //!
 //! Users paste one name per line (for example copied from a spreadsheet column), inspect which

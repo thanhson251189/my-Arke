@@ -1,3 +1,7 @@
+// Copyright (C) 2026 Koimsurai
+// SPDX-License-Identifier: AGPL-3.0-only
+// Additional terms under section 7 of the license: see NOTICE.
+
 //! FORK(rename-by-list): Dialog UI and Explorer integration for batch renaming from a pasted
 //! two-column list.
 

@@ -99,7 +99,7 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | branding | `crates/app/src/settings/read.rs` | thêm `fork_branding` vào danh sách `plain` |
 | branding | `crates/app/src/app_windows.rs` | `title` khi mở cửa sổ gọi `fork::branding::app_name(cx)` |
 | branding | `crates/app/src/workspace/pages.rs` | `window_title` gọi `fork::branding::window_title_for` |
-| branding | `crates/app/src/explorer.rs` | field `DisplayPrefs::fork_branding` (khởi tạo từ `settings.fork_branding` và gán 1 dòng `// FORK(branding)` trong `on_settings_changed`, kèm `#[expect(clippy::too_many_lines, ...)]` vì hàm gốc đã đủ 100 dòng) |
+| branding | `crates/app/src/explorer.rs` | field `DisplayPrefs::fork_branding` (khởi tạo từ `settings.fork_branding` và đồng bộ 1 dòng `// FORK(branding)` trong `DisplayPrefs::follow`) |
 | branding | `crates/app/src/explorer/navigation.rs` | `folder_title` fallback dùng `fork::branding::name_for(self.display.fork_branding)` |
 | branding | `crates/app/src/workspace/settings_panel/about.rs` | `about_header` hiển thị `app_name(cx)` với `.id("about-app-name").a11y(gpui::Role::Heading, name)` và `.child(name)` (không bọc `readable` để tránh node text con trùng nhãn heading vì hàng `about-header` nằm trong `begin_texts` của registry); thêm hàm `fork_branding` |
 | branding | `crates/app/src/workspace/settings_panel/registry.rs` | dòng `Row` mới `(P::About, G::AboutAdvanced, 5)`, key `fork-branding`, `on_off!(fork_branding)` |
@@ -120,7 +120,7 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | updater | `crates/app/src/settings.rs` | field `Settings::fork_updater` (mặc định `true`) trong struct và `impl Default` |
 | updater | `crates/app/src/settings/read.rs` | thêm `fork_updater` vào danh sách `plain` |
 | updater | `crates/app/src/update_sig.rs` | `verify` dùng `fork::updater::verify_keys()` khi là bản fork |
-| updater | `crates/app/src/update.rs` | `Version::channel` coi `my` là `Channel::Stable`; mở rộng `part_path` lên `pub(crate)`; `has_news`, `checked`, `start_download` (dùng `fork::updater::ManualDownloadMsg`, `begin_manual_download`, `discard_canceled_manual_download`), `restart`, `run_setup` (re-check `allowed_flag` sau verify chữ ký), `start_check`, `channel_changed`, `auto_changed`, `auto_check` kiểm tra `source_allowed`/`has_source` |
+| updater | `crates/app/src/update.rs` | `Version::channel` coi `my` là `Channel::Stable`; mở rộng `part_path` lên `pub(crate)`; `has_news`, `checked`, `start_download` (dùng `fork::updater::ManualDownloadMsg`, `begin_manual_download`, `discard_canceled_manual_download`, gọi `update_quiet::probe_install_folder`), `restart`, `update_as_admin`, `run_setup` (re-check `allowed_flag` sau verify chữ ký), `start_check`, `channel_changed`, `auto_changed`, `auto_check` kiểm tra `source_allowed`/`has_source` |
 | updater | `crates/app/src/update_quiet.rs` | `enabled`, `on_report` (gọi `host.discard` khi `!source_allowed`), `forget` (xóa `restart_waiting`), `stop` (gọi `fork::updater::cancel_manual_download`), `on_quit`, `restart_now`, `restart_when_done` kiểm tra `source_allowed` |
 | updater | `crates/app/src/tray.rs` | `TrayCommand::Update` và `observe_global::<UpdateState>` kiểm tra `fork::updater::source_allowed(cx)` |
 | updater | `crates/app/src/lib.rs` | gọi `fork::updater::follow(&store, cx)` để bắt cả trường hợp reload `settings.json` |
