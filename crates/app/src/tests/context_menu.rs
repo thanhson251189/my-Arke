@@ -1391,3 +1391,94 @@ fn fork_dialogs_close_on_paste_after_pane_moved(cx: &mut TestAppContext) {
         wait_until(cx, &view, "load src again", loaded(r"C:\src"));
     }
 }
+
+/// FORK(copy-names, copy-by-list, rename-by-list): "Name & list ›" stays at top level right after
+/// a user group containing "Copy path", and still appears when "Copy path" is hidden.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn fork_menu_stays_top_level_when_copy_path_is_grouped_or_hidden(cx: &mut TestAppContext) {
+    use crate::explorer::MenuEntryForTest as MenuEntry;
+    use crate::settings::SettingsStore;
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\g", vec![file("a.txt", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = setup(cx, fs, Arc::clone(&shell), r"C:\g");
+    wait_until(cx, &view, "load", loaded(r"C:\g"));
+
+    let mut layout = Vec::new();
+    for token in crate::menu_layout::DEFAULT {
+        if token == "shelf" {
+            layout.push("group:1:Tools".to_owned());
+            layout.push("shelf".to_owned());
+            layout.push("copy_path".to_owned());
+            layout.push("/group".to_owned());
+        } else if token == "-" || token != "copy_path" {
+            layout.push(token.to_owned());
+        }
+    }
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(|st| st.menu_layout = layout, cx);
+        });
+    });
+
+    right_click(&view, cx, Some(0));
+    let labels = menu_labels(&view, cx).expect("menu should be open");
+    let tools_pos = labels
+        .iter()
+        .position(|l| l == "Tools ›")
+        .expect("Tools group submenu");
+    let fork_label = format!("{} ›", t!("menu.fork_tools"));
+    assert_eq!(labels.get(tools_pos + 1), Some(&fork_label), "{labels:?}");
+    let tools_children: Vec<String> = view.update(cx, |v, _| {
+        let menu = v.context_menu.open.as_ref().expect("menu should be open");
+        menu.entries
+            .iter()
+            .find_map(|e| match e {
+                MenuEntry::Submenu {
+                    label, children, ..
+                } if &**label == "Tools" => Some(
+                    children
+                        .iter()
+                        .filter_map(|c| match c {
+                            MenuEntry::Item(i) => Some(i.label.to_string()),
+                            MenuEntry::Submenu { label, .. } => Some(format!("{label} ›")),
+                            _ => None,
+                        })
+                        .collect(),
+                ),
+                _ => None,
+            })
+            .expect("Tools submenu")
+    });
+    assert_eq!(
+        tools_children,
+        vec![
+            t!("menu.add_to_shelf").into_owned(),
+            t!("menu.copy_path").into_owned(),
+        ]
+    );
+    assert!(!tools_children.contains(&fork_label));
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+
+    cx.update(|_, cx| {
+        SettingsStore::global(cx).update(cx, |s, cx| {
+            s.update(
+                |st| {
+                    st.menu_layout.clear();
+                    st.menu_hidden = vec!["copy_path".to_owned()];
+                },
+                cx,
+            );
+        });
+    });
+    right_click(&view, cx, Some(0));
+    let labels = menu_labels(&view, cx).expect("menu should be open");
+    assert!(
+        !labels.contains(&t!("menu.copy_path").into_owned()),
+        "{labels:?}"
+    );
+    assert!(labels.contains(&fork_label), "{labels:?}");
+    assert!(fork_submenu_items(&view, cx).is_some());
+}

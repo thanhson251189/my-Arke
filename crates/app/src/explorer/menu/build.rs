@@ -318,14 +318,16 @@ impl Explorer {
             net_search,
             new_list.as_ref(),
         );
-        // FORK(copy-names, copy-by-list, rename-by-list): single submenu right under "Copy path".
-        self.insert_fork_menu(&mut entries, &targets, cx);
         if let Some(kept) = cloud {
             add_cloud_items(&mut entries, kept);
         }
         let tags = add_tags_row(&mut entries, &targets, cx);
         add_custom_rows(&mut entries, self.custom_rows(&targets, cx), KEYED);
-        let entries = as_set(entries, extended, cx);
+        let mut entries = as_set(entries, extended, cx);
+        // FORK(copy-names, copy-by-list, rename-by-list): insert after `as_set` so
+        // `menu_layout::arrange` does not pull this unkeyed submenu into a user group containing
+        // `copy_path`.
+        self.insert_fork_menu(&mut entries, &targets, cx);
         let place = targets
             .first()
             .map_or_else(|| self.display_path(), |(p, _)| Some(p.as_path()));

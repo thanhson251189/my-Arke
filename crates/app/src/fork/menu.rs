@@ -15,18 +15,60 @@ use crate::explorer::Explorer;
 use crate::explorer::menu::access::own_access;
 use crate::explorer::menu::{MenuCommand, MenuEntry, decorate, item, lab};
 
-fn copy_path_insert_pos(entries: &[MenuEntry]) -> Option<usize> {
-    let pos = entries
+fn is_command(entry: &MenuEntry, command: MenuCommand) -> bool {
+    matches!(entry, MenuEntry::Item(i) if i.command == command)
+}
+
+fn copy_path_insert_pos(entries: &[MenuEntry]) -> usize {
+    if let Some(pos) = entries
         .iter()
-        .position(|e| matches!(e, MenuEntry::Item(i) if i.command == MenuCommand::CopyPath))?;
-    let mut at = pos + 1;
-    if matches!(
-        entries.get(at),
-        Some(MenuEntry::Item(i)) if i.command == MenuCommand::CopyRelativePath
-    ) {
-        at += 1;
+        .position(|e| is_command(e, MenuCommand::CopyPath))
+    {
+        let mut at = pos + 1;
+        if entries
+            .get(at)
+            .is_some_and(|e| is_command(e, MenuCommand::CopyRelativePath))
+        {
+            at += 1;
+        }
+        return at;
     }
-    Some(at)
+    if let Some(pos) = entries.iter().position(|e| {
+        matches!(
+            e,
+            MenuEntry::Submenu { key: Some(key), children, .. }
+                if crate::menu_layout::is_submenu_key(key)
+                    && children.iter().any(|c| is_command(c, MenuCommand::CopyPath))
+        )
+    }) {
+        return pos + 1;
+    }
+    if let Some(pos) = entries
+        .iter()
+        .position(|e| is_command(e, MenuCommand::CopyRelativePath))
+    {
+        return pos + 1;
+    }
+    if let Some(pos) = entries.iter().position(|e| {
+        is_command(e, MenuCommand::RevealInExplorer) || is_command(e, MenuCommand::Properties)
+    }) {
+        return pos;
+    }
+    if let Some(pos) = entries
+        .iter()
+        .position(|e| matches!(e, MenuEntry::Submenu { shell: true, .. }))
+    {
+        return if pos > 0 && matches!(entries[pos - 1], MenuEntry::Separator) {
+            pos - 1
+        } else {
+            pos
+        };
+    }
+    match entries {
+        [.., MenuEntry::Separator, MenuEntry::Actions(_)] => entries.len() - 2,
+        [.., MenuEntry::Actions(_)] => entries.len() - 1,
+        _ => entries.len(),
+    }
 }
 
 fn build_children(explorer: &Explorer, targets: &[(PathBuf, bool)], cx: &App) -> Vec<MenuEntry> {
@@ -75,13 +117,11 @@ impl Explorer {
         targets: &[(PathBuf, bool)],
         cx: &App,
     ) {
-        let Some(at) = copy_path_insert_pos(entries) else {
-            return;
-        };
         let mut children = build_children(self, targets, cx);
         if children.is_empty() {
             return;
         }
+        let at = copy_path_insert_pos(entries);
         decorate(&mut children);
         let label = t!("menu.fork_tools");
         let access = own_access("fork_tools", &label, None);
