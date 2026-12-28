@@ -59,18 +59,21 @@ problem lines back out, and execute all valid renames as one undoable `FileOp::R
   (shared with copy-by-list, marked `FORK(copy-by-list, rename-by-list)`).
 - `crates/app/src/explorer.rs` — `bind_keys`, `fork_rename_list` (`DialogSlot<RenameByListState>`)
   initialized with `DialogSlot::default()`.
-- `crates/app/src/explorer/ops.rs` — `Explorer::run_rename_many`.
+- `crates/app/src/explorer/ops/rename.rs` — `Explorer::run_rename_many`.
 - `crates/app/src/explorer/navigation.rs` — `refused_in_archive` widened to `pub(crate)`.
 - `crates/app/src/explorer/view.rs` — includes `self.render_rename_by_list(window, cx)` in
   `render_floating`; `unless_asking` and the `FocusOtherPane` branch check `fork_dialog_open()` so
   pane shortcuts stay off while the dialog is open.
 - `crates/app/src/explorer/selection.rs` — `space_preview_action` and `on_list_key_down` also check
   `self.fork_dialog_open()`.
-- `crates/app/src/explorer/list_ime.rs` — disables list IME type-ahead while the dialog is open.
-- `crates/app/src/explorer/menu.rs` — `MenuCommand::RenameByList` and `Icon::Rename` mapping.
+- `crates/app/src/explorer/typing.rs` — `takes_typing` disables list IME/type-ahead while the
+  dialog is open (moved from `list_ime.rs` in upstream 0.15.2).
+- `crates/app/src/explorer/menu.rs` — `MenuCommand::RenameByList`.
+- `crates/app/src/menu_entries.rs` — `C::RenameByList => plain().glyph(Icon::Rename)` in
+  `menu_entries!` (`command_def`).
 - `crates/app/src/explorer/menu/build.rs` — `insert_fork_menu` adds `RenameByList` to the **Name &
-  list ›** submenu and runs `decorate(&mut children)` for the item glyphs; `renames` and
-  `not_in_fixed_archive` hide `RenameByList` on read-only archives and read-only phones.
+  list ›** submenu and runs `decorate(&mut children)` for the item glyphs; `renames` hides
+  `RenameByList` on read-only archives (via `not_in_fixed_archive`) and read-only phones.
 - `crates/app/src/explorer/menu/commands.rs` — handles `C::RenameByList`.
 - `crates/app/src/settings.rs`, `crates/app/src/settings/read.rs` — `fork_rename_by_list`
   (default `true`).

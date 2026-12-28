@@ -2,7 +2,7 @@
 
 Repo là fork của [Arke](https://github.com/Koimsurai/Arke): trình duyệt tệp cho Windows (Linux đang port) viết bằng Rust trên GPUI, theo đuổi nguyên tắc "không bao giờ treo" — mọi I/O tệp nằm ngoài luồng UI. `arke.exe` chỉ gọi `arke_app::run` ([main.rs:5-13](../../crates/app/src/main.rs#L5-L13)), toàn bộ logic nằm trong thư viện để test và benchmark dùng chung một code. Nhánh `my-app` thêm năm tính năng fork sau module riêng có công tắc, tắt là chạy y hệt upstream ([fork.rs:5-6](../../crates/app/src/fork.rs#L5-L6)).
 
-Workspace Cargo gồm 11 crate + 3 tool ([Cargo.toml:1-19](../../Cargo.toml#L1-L19)); `default-members` là `arke-app` và `arke-indexd`.
+Workspace Cargo gồm 12 crate + 3 tool ([Cargo.toml:1-20](../../Cargo.toml#L1-L20)); `default-members` là `arke-app` và `arke-indexd` (từ 0.15.2 thêm `crates/channel` / `arke-channel` bọc `flume`).
 
 ## Bản đồ module
 

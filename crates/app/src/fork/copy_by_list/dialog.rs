@@ -13,7 +13,6 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, ElementId, FocusHandle, KeyBinding,
     UniformListScrollHandle, Window, actions, div, prelude::*, svg,
 };
-use rust_i18n::t;
 
 use super::{MatchResult, MatchStatus, match_entries, parse_names};
 use crate::a11y::A11yExt as _;

@@ -7,7 +7,8 @@
 - [explorer.rs:18-21](../../../crates/app/src/explorer.rs#L18-L21) — các kiểu `arke-core` mà pane thật sự dùng (`DirModel`, `DirService`, `SearchService`, `Selection`, `SortSpec`, `TypeAhead`).
 - [explorer.rs:27-28](../../../crates/app/src/explorer.rs#L27-L28) — `mod menu` được mở rộng lên `pub(crate)` cho `fork::menu` (điểm nối fork, xem [fork-features](fork-features.md)).
 - [view.rs:5-12](../../../crates/app/src/explorer/view.rs#L5-L12) — bố cục vẽ: top bar trên khung (trong suốt), "paper" cho danh sách; chỉ được dùng token `theme`.
-- [ops.rs:5-10](../../../crates/app/src/explorer/ops.rs#L5-L10) — copy/cut/paste/delete/rename/new folder; luồng UI chỉ quyết định, việc thật chạy nền qua `Shell`, danh sách cập nhật qua watcher.
+- [ops.rs:5-10](../../../crates/app/src/explorer/ops.rs#L5-L10) — copy/cut/paste/delete/rename/new folder; luồng UI chỉ quyết định, việc thật chạy nền qua `Shell`, danh sách cập nhật qua watcher (từ 0.15.2 tách các phần con vào `ops/clipboard.rs`, `ops/rename.rs`, `ops/create.rs`, `ops/undo.rs`).
+- [typing.rs:5-15](../../../crates/app/src/explorer/typing.rs#L5-L15) — gõ phím nhảy mục và nhập IME cho cả thư mục lẫn Thùng rác (thay `list_ime.rs` cũ).
 - [preview.rs:5-14](../../../crates/app/src/explorer/preview.rs#L5-L14) — pane xem trước và Quick Look: ảnh giải mã nền tối đa 1600 px cạnh dài; text/code 64 KB đầu với dò encoding; markdown parse kiểu GitHub.
 - [preview.rs:15-22](../../../crates/app/src/explorer/preview.rs#L15-L22) — PDF do Windows render, SVG bằng renderer của GPUI (resvg), `.gz` đơn lẻ chỉ đọc header + 64 KB đầu.
 - [preview.rs:23-33](../../../crates/app/src/explorer/preview.rs#L23-L33) — archive liệt kê nội dung không giải nén; Office Open XML tự parse (Word/Excel/PowerPoint) không qua handler bên thứ ba.

@@ -42,10 +42,13 @@
   `// FORK(copy-names)`):
   - `crates/app/src/lib.rs` — `mod fork;`.
   - `crates/app/src/explorer/menu.rs` — 2 biến thể `MenuCommand::CopyNames`,
-    `MenuCommand::CopyBasenames`; thêm 2 lệnh vào nhánh icon `Icon::CopyPath` trong `glyph_for`;
-    mở rộng `MenuItem::glyph`, `decorate`, `lab`, `item` lên `pub(crate)`.
+    `MenuCommand::CopyBasenames`; mở rộng `MenuItem::glyph`, `decorate`, `lab`, `item` lên
+    `pub(crate)`.
+  - `crates/app/src/menu_entries.rs` — thêm `C::CopyNames | C::CopyBasenames => plain().glyph(Icon::CopyPath)`
+    vào `others` của macro `menu_entries!` (`command_def`).
   - `crates/app/src/explorer/menu/access.rs` — mở rộng `own_access` lên `pub(crate)`.
-  - `crates/app/src/explorer/menu/build.rs` — gọi `self.insert_fork_menu(&mut entries, &targets, cx)`.
+  - `crates/app/src/explorer/menu/build.rs` — giữ `as_set(entries, extended, None, cx)`, gọi
+    `self.insert_fork_menu(&mut entries, &targets, cx)`.
   - `crates/app/src/explorer/menu/commands.rs` — nhánh `C::CopyNames | C::CopyBasenames` trong
     `run_menu_command`.
   - `crates/app/src/settings.rs` — field `Settings::fork_copy_names` (mặc định `true`) trong

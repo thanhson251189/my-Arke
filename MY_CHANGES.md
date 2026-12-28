@@ -40,9 +40,10 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | --- | --- | --- |
 | copy-names | `crates/app/src/lib.rs` | khai báo `mod fork;` ngay sau `mod follow_settings;` |
 | copy-names | `crates/app/src/explorer.rs` | mở rộng `mod menu;` lên `pub(crate)` cho `fork::menu` |
-| copy-names | `crates/app/src/explorer/menu.rs` | 2 biến thể `MenuCommand::CopyNames`, `MenuCommand::CopyBasenames` sau `CopyPath`; thêm 2 lệnh vào nhánh icon `Icon::CopyPath` trong `glyph_for`; mở rộng `mod access;`, `MenuItem::glyph`, `decorate`, `lab`, `item` lên `pub(crate)` |
+| copy-names | `crates/app/src/explorer/menu.rs` | 2 biến thể `MenuCommand::CopyNames`, `MenuCommand::CopyBasenames` sau `CopyPath`; mở rộng `mod access;`, `MenuItem::glyph`, `decorate`, `lab`, `item` lên `pub(crate)` |
+| copy-names | `crates/app/src/menu_entries.rs` | nhánh `C::CopyNames | C::CopyBasenames => plain().glyph(Icon::CopyPath)` trong `others` của macro `menu_entries!` (`command_def`) |
 | copy-names | `crates/app/src/explorer/menu/access.rs` | mở rộng `own_access` lên `pub(crate)` cho `fork::menu` |
-| copy-names | `crates/app/src/explorer/menu/build.rs` | `make_context_menu`: gọi `self.insert_fork_menu(&mut entries, &targets, cx)` ngay sau `as_set` để menu con không bị `menu_layout::arrange` kéo vào group chứa `copy_path` (triển khai ở `crates/app/src/fork/menu.rs`) |
+| copy-names | `crates/app/src/explorer/menu/build.rs` | `make_context_menu`: giữ `as_set(entries, extended, None, cx)`, gọi `self.insert_fork_menu(&mut entries, &targets, cx)` ngay sau `as_set` để menu con không bị `menu_layout::arrange` kéo vào group chứa `copy_path` (triển khai ở `crates/app/src/fork/menu.rs`) |
 | copy-names | `crates/app/src/explorer/menu/commands.rs` | `run_menu_command`: nhánh `C::CopyNames | C::CopyBasenames` gọi `fork::copy_names::copy` |
 | copy-names | `crates/app/src/settings.rs` | field `Settings::fork_copy_names` (mặc định `true`) trong struct và `impl Default` |
 | copy-names | `crates/app/src/settings/read.rs` | thêm `fork_copy_names` vào danh sách `plain` của macro `settings!` |
@@ -55,13 +56,14 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | copy-by-list | `crates/app/src/fork.rs` | khai báo `pub(crate) mod copy_by_list;`, `pub(crate) mod list_dialog;`, `pub(crate) mod menu;`, `pub(crate) mod names;` |
 | copy-by-list | `crates/app/src/explorer.rs` | `bind_keys`: gọi `fork::copy_by_list::dialog::bind_keys(cx)`; struct `Explorer`: field `fork_copy_list: DialogSlot<CopyByListState>` (khởi tạo `DialogSlot::default()`), mở rộng `events_tx` và `list_focus` lên `pub(crate)` |
 | copy-by-list | `crates/app/src/explorer/selection.rs` | mở rộng `scroll_to_index` lên `pub(crate)` |
-| copy-by-list | `crates/app/src/explorer/ops.rs` | mở rộng `put_on_clipboard` lên `pub(crate)` |
+| copy-by-list | `crates/app/src/explorer/ops/clipboard.rs` | mở rộng `put_on_clipboard` lên `pub(crate)` |
 | copy-by-list | `crates/app/src/explorer/view.rs` | `render_floating`: thêm `self.render_copy_by_list(window, cx)` |
-| copy-by-list, rename-by-list | `crates/app/src/explorer/list_ime.rs` | `takes_composed_text`: thêm `&& !self.fork_dialog_open()` |
+| copy-by-list, rename-by-list | `crates/app/src/explorer/typing.rs` | `takes_typing`: thêm `&& !self.fork_dialog_open()` (thay `list_ime.rs::takes_composed_text` đã được upstream gộp từ 0.15.2) |
 | copy-by-list, rename-by-list | `crates/app/src/fork.rs` | `impl Explorer { fork_dialog_open }`: gộp điều kiện "một trong hai dialog fork đang mở" thành một hàm để code gốc chỉ gọi một chỗ |
 | copy-by-list, rename-by-list | `crates/app/src/explorer/view.rs` | `unless_asking`: thêm `&& !this.fork_dialog_open()`; nhánh `FocusOtherPane`: thêm `|| this.fork_dialog_open()` (đánh dấu `// FORK(copy-by-list, rename-by-list)`) để phím tắt pane không lọt ra sau dialog |
 | copy-by-list, rename-by-list | `crates/app/src/explorer/selection.rs` | `space_preview_action` và `on_list_key_down`: thêm `\|\| self.fork_dialog_open()` (đánh dấu `// FORK(copy-by-list, rename-by-list)`) |
-| copy-by-list | `crates/app/src/explorer/menu.rs` | biến thể `MenuCommand::CopyByList` và map `C::CopyByList => Icon::Copy` trong `glyph_for` |
+| copy-by-list | `crates/app/src/explorer/menu.rs` | biến thể `MenuCommand::CopyByList` |
+| copy-by-list | `crates/app/src/menu_entries.rs` | nhánh `C::CopyByList => plain().glyph(Icon::Copy)` trong `others` của macro `menu_entries!` (`command_def`) |
 | copy-by-list | `crates/app/src/explorer/menu/build.rs` | `insert_fork_menu`: thêm `CopyByList` vào menu con **Name & list ›** khi `self.model.is_some()`, `!self.search.mode`, `fork::copy_by_list::enabled(cx)` |
 | copy-by-list | `crates/app/src/explorer/menu/commands.rs` | `run_menu_command`: nhánh `C::CopyByList` gọi `self.open_copy_by_list(window, cx)` |
 | copy-by-list | `crates/app/src/settings.rs` | field `Settings::fork_copy_by_list` (mặc định `true`) trong struct và `impl Default` |
@@ -76,11 +78,12 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | copy-by-list, rename-by-list | `crates/app/src/tests/context_menu.rs` | cuối file: test `fork_dialogs_own_the_keyboard`, `fork_dialogs_close_on_paste_after_pane_moved`, `fork_menu_stays_top_level_when_copy_path_is_grouped_or_hidden`; đánh dấu `// FORK(...)` cho `fork_submenu_items` |
 | rename-by-list | `crates/app/src/fork.rs` | khai báo `pub(crate) mod rename_by_list;` |
 | rename-by-list | `crates/app/src/explorer.rs` | `bind_keys`: gọi `fork::rename_by_list::dialog::bind_keys(cx)`; struct `Explorer`: field `fork_rename_list: DialogSlot<RenameByListState>` (khởi tạo `DialogSlot::default()`) |
-| rename-by-list | `crates/app/src/explorer/ops.rs` | thêm `Explorer::run_rename_many` sau `commit_batch_rename` |
+| rename-by-list | `crates/app/src/explorer/ops/rename.rs` | thêm `Explorer::run_rename_many` sau `commit_batch_rename` |
 | rename-by-list | `crates/app/src/explorer/navigation.rs` | mở rộng `refused_in_archive` lên `pub(crate)` |
 | rename-by-list | `crates/app/src/explorer/view.rs` | `render_floating`: thêm `self.render_rename_by_list(window, cx)` |
-| rename-by-list | `crates/app/src/explorer/menu.rs` | biến thể `MenuCommand::RenameByList` và gộp vào nhánh `Icon::Rename` trong `glyph_for` |
-| rename-by-list | `crates/app/src/explorer/menu/build.rs` | `insert_fork_menu`: thêm `RenameByList` vào menu con **Name & list ›**; thêm `RenameByList` vào `renames` và `not_in_fixed_archive` |
+| rename-by-list | `crates/app/src/explorer/menu.rs` | biến thể `MenuCommand::RenameByList` |
+| rename-by-list | `crates/app/src/menu_entries.rs` | nhánh `C::RenameByList => plain().glyph(Icon::Rename)` trong `others` của macro `menu_entries!` (`command_def`) |
+| rename-by-list | `crates/app/src/explorer/menu/build.rs` | `insert_fork_menu`: thêm `RenameByList` vào menu con **Name & list ›**; thêm `RenameByList` vào `renames` (`not_in_fixed_archive` của upstream tự gọi `renames`) |
 | rename-by-list | `crates/app/src/explorer/menu/commands.rs` | `run_menu_command`: nhánh `C::RenameByList` gọi `self.open_rename_by_list(window, cx)` |
 | rename-by-list | `crates/app/src/settings.rs` | field `Settings::fork_rename_by_list` (mặc định `true`) trong struct và `impl Default` |
 | rename-by-list | `crates/app/src/settings/read.rs` | thêm `fork_rename_by_list` vào danh sách `plain` của macro `settings!` |
@@ -120,7 +123,7 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | updater | `crates/app/src/settings.rs` | field `Settings::fork_updater` (mặc định `true`) trong struct và `impl Default` |
 | updater | `crates/app/src/settings/read.rs` | thêm `fork_updater` vào danh sách `plain` |
 | updater | `crates/app/src/update_sig.rs` | `verify` dùng `fork::updater::verify_keys()` khi là bản fork |
-| updater | `crates/app/src/update.rs` | `Version::channel` coi `my` là `Channel::Stable`; mở rộng `part_path` lên `pub(crate)`; `has_news`, `checked`, `start_download` (dùng `fork::updater::ManualDownloadMsg`, `begin_manual_download`, `discard_canceled_manual_download`, gọi `update_quiet::probe_install_folder`), `restart`, `update_as_admin`, `run_setup` (re-check `allowed_flag` sau verify chữ ký), `start_check`, `channel_changed`, `auto_changed`, `auto_check` kiểm tra `source_allowed`/`has_source` |
+| updater | `crates/app/src/update.rs` | `Version::channel` coi `my` là `Channel::Stable`; mở rộng `part_path` lên `pub(crate)`; `has_news`, `checked`, `start_download` (dùng `fork::updater::ManualDownloadMsg`, `begin_manual_download`, `discard_canceled_manual_download`, gọi `update_quiet::probe_install_folder`), `restart`, `update_as_admin`, `run_setup` (dùng `crate::ask::on_thread`, re-check `allowed_flag` sau verify chữ ký), `start_check`, `channel_changed`, `auto_changed`, `auto_check` kiểm tra `source_allowed`/`has_source` |
 | updater | `crates/app/src/update_quiet.rs` | `enabled`, `on_report` (gọi `host.discard` khi `!source_allowed`), `forget` (xóa `restart_waiting`), `stop` (gọi `fork::updater::cancel_manual_download`), `on_quit`, `restart_now`, `restart_when_done` kiểm tra `source_allowed` |
 | updater | `crates/app/src/tray.rs` | `TrayCommand::Update` và `observe_global::<UpdateState>` kiểm tra `fork::updater::source_allowed(cx)` |
 | updater | `crates/app/src/lib.rs` | gọi `fork::updater::follow(&store, cx)` để bắt cả trường hợp reload `settings.json` |
@@ -131,6 +134,7 @@ Khi cập nhật từ upstream, dò các dòng này. Mọi chỗ đều đánh d
 | updater | `crates/app/src/workspace/settings_panel/about.rs` | hàm `fork_updater` gọi `fork::updater::on_toggle(cx)` khi bật/tắt |
 | updater | `crates/app/src/workspace/settings_panel/registry.rs` | dòng `Row` mới `(P::About, G::AboutAdvanced, 6)`, key `fork-updater`, `on_off!(fork_updater)` |
 | updater | `crates/app/locales/settings.yml` | cuối file: `fork.setting_updater`, `fork.setting_updater_desc` (đủ 15 ngôn ngữ) |
+| copy-by-list, rename-by-list | `crates/app/src/tests/source_checks.rs` | đăng ký `fork/list_dialog.rs` (`uniform_list(`) vào `LIST_PARTS` (preview rows trong modal dialog) |
 | updater | `crates/app/src/tests/source_checks.rs` | đăng ký `fork/updater.rs ManualDownload` vào `NOT_DRAWN` |
 | updater | `crates/app/src/tests/quiet_update.rs` | test `fork_updater_toggle_off_cancels_background_download_and_blocks_apply` |
 | branding, updater | `tools/xtask/src/main.rs` | `mod fork;` (chi tiết tách sang `tools/xtask/src/fork.rs`); `ARKE_RELEASES_REPO` override; kênh `fork`, bảng tải `download_table_for` bỏ cột ARM64 khi x64-only, `update_keys_file`, `build_brand_for` giữ non-fork là `"Arke"`, bỏ upload changelog upstream (`zh-TW`, `zh-CN`) khi publish `fork`, giữ fixed-name `latest` copies cho fork |

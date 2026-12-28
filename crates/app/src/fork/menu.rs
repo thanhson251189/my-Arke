@@ -8,7 +8,6 @@
 use std::path::PathBuf;
 
 use gpui::App;
-use rust_i18n::t;
 
 use crate::assets::Icon;
 use crate::explorer::Explorer;

@@ -57,7 +57,7 @@
         "platform-glue",
         "media-and-hosts"
       ],
-      "status": "stale"
+      "status": "done"
     },
     {
       "slug": "workspace",
@@ -116,6 +116,7 @@
         "crates/app/src/commands.rs",
         "crates/app/src/palette.rs",
         "crates/app/src/menu_layout.rs",
+        "crates/app/src/menu_entries.rs",
         "crates/app/src/menu_names.rs",
         "crates/app/src/menu_order.rs",
         "crates/app/src/menu_pin_looks.rs",
@@ -128,7 +129,7 @@
         "app-bootstrap",
         "ui-crate"
       ],
-      "status": "stale"
+      "status": "done"
     },
     {
       "slug": "media-and-hosts",
@@ -182,7 +183,7 @@
         "commands-menus",
         "tooling-and-release"
       ],
-      "status": "stale"
+      "status": "done"
     },
     {
       "slug": "core-directory-model",

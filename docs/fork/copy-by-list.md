@@ -47,12 +47,15 @@ and either **Select only** or **Select & copy** the matched files onto the syste
   initialized with `DialogSlot::default()`, `events_tx` and `list_focus` widened to `pub(crate)`.
 - `crates/app/src/explorer/selection.rs` — `scroll_to_index` widened to `pub(crate)`;
   `space_preview_action` and `on_list_key_down` also check `self.fork_dialog_open()`.
-- `crates/app/src/explorer/ops.rs` — `put_on_clipboard` widened to `pub(crate)`.
+- `crates/app/src/explorer/ops/clipboard.rs` — `put_on_clipboard` widened to `pub(crate)`.
 - `crates/app/src/explorer/view.rs` — includes `self.render_copy_by_list(window, cx)` in
   `render_floating`; `unless_asking` and the `FocusOtherPane` branch check
   `fork_dialog_open()` so pane shortcuts stay off while the dialog is open.
-- `crates/app/src/explorer/list_ime.rs` — disables list IME type-ahead while the dialog is open.
-- `crates/app/src/explorer/menu.rs` — `MenuCommand::CopyByList` and `glyph_for` (`Icon::Copy`).
+- `crates/app/src/explorer/typing.rs` — `takes_typing` disables list IME/type-ahead while the
+  dialog is open (moved from `list_ime.rs` in upstream 0.15.2).
+- `crates/app/src/explorer/menu.rs` — `MenuCommand::CopyByList`.
+- `crates/app/src/menu_entries.rs` — `C::CopyByList => plain().glyph(Icon::Copy)` in
+  `menu_entries!` (`command_def`).
 - `crates/app/src/explorer/menu/build.rs` — `insert_fork_menu` adds `CopyByList` to the **Name &
   list ›** submenu (after `CopyPath`/`CopyRelativePath`) when the model is shown and not searching.
 - `crates/app/src/explorer/menu/commands.rs` — handles `C::CopyByList` via

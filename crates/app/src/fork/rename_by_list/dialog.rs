@@ -13,7 +13,6 @@ use gpui::{
     AnyElement, App, ClickEvent, Context, ElementId, FocusHandle, KeyBinding,
     UniformListScrollHandle, Window, actions, div, prelude::*, svg,
 };
-use rust_i18n::t;
 
 use super::{ParsedLine, RenamePlan, RenameStatus, format_issues, parse_pairs, plan_renames};
 use crate::a11y::A11yExt as _;
